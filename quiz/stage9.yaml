@@ -20,7 +20,7 @@ questions:
     prompt: "Why build the new release in its own folder before touching `current`?"
     options:
       a: "Readers keep the old file until the new one is tested"
-      b: "dbt cannot write into a folder that a link is pointing at today"
+      b: "dbt cannot write into a folder while a link is pointing at it"
       c: "It makes the build finish in much less time"
       d: "Git needs a separate folder for each version tag"
     answer: a

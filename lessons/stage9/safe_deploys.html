@@ -66,7 +66,7 @@ basename &quot;$(readlink site/current)&quot;
 mkdir -p site/releases/1.4.0
 (cd warehouse &amp;&amp; STAYS_DB=&quot;$DEPLOY_DIR/releases/1.4.0/stays.duckdb&quot; dbt build --target prod)
 </code></pre>
-<p>The last line of the output:</p>
+<p>The last line of the output, without the time:</p>
 <pre><code>Done. PASS=21 WARN=0 ERROR=0 SKIP=0 NO-OP=0 REUSED=0 TOTAL=21
 </code></pre>
 <p>Everything is green. <code>pending</code> is an allowed status, so no data test complains. Now the smoke test:</p>

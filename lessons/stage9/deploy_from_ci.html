@@ -61,7 +61,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <p>By default only one run can wait in a group. A newer one replaces it, and the older waiting run is cancelled. So with merges A, B and C in quick succession, B may never deploy. C holds the changes of B, so nothing is lost. GitHub also has <code>queue: max</code> to keep more runs waiting. It does not promise the order in which they start (documentation checked December 2026).</p>
 <h2>Where the files go</h2>
 <p>In this course <code>site/</code> stands in for production. It is a folder on the runner, and it disappears with the runner. In a real job, <code>DEPLOY_DIR</code> points at storage that outlives the runner, or the deploy writes to the production schema of a warehouse.</p>
-<p>The version comes from <code>pyproject.toml</code>:</p>
+<p>The version comes from <code>pyproject.toml</code> of the practice repo. In a lab folder, for example <code>playground/deploy_job</code>:</p>
 <pre><code class="language-bash">uv version --short
 </code></pre>
 <pre><code>1.3.0

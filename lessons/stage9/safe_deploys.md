@@ -75,7 +75,7 @@ mkdir -p site/releases/1.4.0
 (cd warehouse && STAYS_DB="$DEPLOY_DIR/releases/1.4.0/stays.duckdb" dbt build --target prod)
 ```
 
-The last line of the output:
+The last line of the output, without the time:
 
 ```
 Done. PASS=21 WARN=0 ERROR=0 SKIP=0 NO-OP=0 REUSED=0 TOTAL=21

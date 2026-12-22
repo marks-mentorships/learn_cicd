@@ -72,7 +72,7 @@ By default only one run can wait in a group. A newer one replaces it, and the ol
 
 In this course `site/` stands in for production. It is a folder on the runner, and it disappears with the runner. In a real job, `DEPLOY_DIR` points at storage that outlives the runner, or the deploy writes to the production schema of a warehouse.
 
-The version comes from `pyproject.toml`:
+The version comes from `pyproject.toml` of the practice repo. In a lab folder, for example `playground/deploy_job`:
 
 ```bash
 uv version --short
