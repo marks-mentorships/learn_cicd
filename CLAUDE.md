@@ -143,7 +143,7 @@ Link only to public repos under https://github.com/marks-mentorships/. The dbt, 
 ## Tests
 
 ```bash
-uv run pytest -q -rs tests                # solutions pass, scaffolds fail; 5 to 10 minutes
+uv run pytest -q -rs tests                # solutions pass, scaffolds fail; 5 to 15 minutes
 uv run pytest -q -rs tests -k <item id>   # one exercise
 uv run cicd-learn lint                    # curriculum and files agree
 ```
