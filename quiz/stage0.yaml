@@ -1,0 +1,113 @@
+topic: stage0_setup
+questions:
+  - id: stage0_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "What is CI?"
+    options:
+      a: "Checks that run on every change, on a clean machine"
+      b: "A tool that writes the SQL models for you"
+      c: "A backup of the production database that is made every night"
+      d: "A meeting where the team reads each pull request"
+    answer: a
+    explanation: |
+      CI runs the same checks on every change, on a machine that is not yours. Nobody has to remember to run them.
+    related_item: welcome
+
+  - id: stage0_02
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A pull request passed its checks and was merged. Which part is CD?"
+    options:
+      a: "Running ruff and pytest on the branch before anyone merges it"
+      b: "Getting the checked change to the tables people read"
+      c: "Writing a commit message"
+      d: "Renaming a column on a branch"
+    answer: b
+    explanation: |
+      CI checks a change. CD puts a checked change in front of users.
+    related_item: welcome
+
+  - id: stage0_03
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A check prints many warnings and ends with exit code 0. What does CI do?"
+    options:
+      a: "Marks it red, because text was printed on the screen"
+      b: "Runs it again until the output is empty"
+      c: "Marks it green"
+      d: "Waits for a person to read the warnings and then decide"
+    answer: c
+    explanation: |
+      CI looks at the exit code. 0 means pass and anything else means fail, whatever the screen says.
+    related_item: exit_codes
+
+  - id: stage0_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "You run `ruff check .`, then `ls`, then `echo $?`. Whose exit code do you see?"
+    options:
+      a: "The one from `ruff check .`, the first command"
+      b: "The sum of both exit codes"
+      c: "The one from the whole terminal session"
+      d: "The one from `ls`"
+    answer: d
+    explanation: |
+      `$?` holds the exit code of the last command only. Run `echo $?` right after the command you care about.
+    related_item: exit_codes
+
+  - id: stage0_05
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A city is spelled `Hanio` in the raw data. Which check is made to catch it?"
+    options:
+      a: "A data test that `dbt build` runs"
+      b: "`ruff check .`, which reads the Python files"
+      c: "`actionlint`, which reads workflows"
+      d: "`sqlfluff lint`, which reads SQL style"
+    answer: a
+    explanation: |
+      The typo is in the data, not in the code style. The `accepted_values` test in the dbt project lists the cities that are allowed.
+    related_item: exit_codes
+
+  - id: stage0_06
+    difficulty: medium
+    type: multiple_choice
+    prompt: "What does `actionlint` check?"
+    options:
+      a: "The layout of the SQL in the dbt models"
+      b: "The workflow files for GitHub Actions"
+      c: "Python functions, with example inputs"
+      d: "The rows in the raw CSV files"
+    answer: b
+    explanation: |
+      actionlint reads workflow files and reports mistakes in them. sqlfluff reads SQL, pytest runs Python tests and `dbt build` tests data.
+    related_item: ready_check
+
+  - id: stage0_07
+    difficulty: easy
+    type: multiple_choice
+    prompt: "Where is the dbt project in the practice repo `stays`?"
+    options:
+      a: "In `stays/`, next to the Python functions"
+      b: "In `tests/`, together with the pytest tests"
+      c: "In `warehouse/`"
+      d: "In `.github/workflows/`"
+    answer: c
+    explanation: |
+      `warehouse/` holds the seeds, the models and the data tests. `stays/` holds Python functions.
+    related_item: stays_tour
+
+  - id: stage0_08
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Why do you edit files in `exercises/` and not in `playground/`?"
+    options:
+      a: "The files in `playground/` are locked and cannot be opened"
+      b: "`playground/` is pushed to GitHub for everyone to read"
+      c: "Editors cannot save files that have a git history"
+      d: "`cicd-lab` rebuilds `playground/` each time"
+    answer: d
+    explanation: |
+      `cicd-lab` deletes the folder and builds it again from the practice repo and your file in `exercises/`. The check also reads your file there.
+    related_item: stays_tour

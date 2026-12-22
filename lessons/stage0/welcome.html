@@ -12,8 +12,100 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 </head>
 <body>
 <h1>Why data repos need automated checks</h1>
-<p><strong>Placeholder.</strong> This page proves that the lesson build and the drawing build work. The stage 0 builder replaces it. The outline is in SPEC.md, item 0.1.</p>
+<h2>A Friday rename</h2>
+<p>An is the analyst at a small homestay booking app in Hanoi. On Friday she renames the column <code>status</code> to <code>booking_status</code> in one model. A <strong>model</strong> is a SQL file that dbt, a tool for building tables, turns into a table or a view.</p>
+<p>Another model, <code>fct_bookings</code>, still asks for <code>status</code>. Nobody runs it on Friday. On Monday the nightly build reaches it and stops:</p>
+<pre><code>[ERROR]: in model fct_bookings (models/marts/fct_bookings.sql)
+  Runtime Error in model fct_bookings (models/marts/fct_bookings.sql)
+  Binder Error: Values list &quot;bookings&quot; does not have a column named &quot;status&quot;
+...
+Done. PASS=13 WARN=0 ERROR=1 SKIP=7 NO-OP=0 REUSED=0 TOTAL=21
+</code></pre>
+<p>The revenue table comes after <code>fct_bookings</code>, so dbt skips it. The table is still there, with Friday&rsquo;s numbers. It looks fine and it is out of date. Linh, the founder, reads it.</p>
+<h2>CI: the same checks, on every change</h2>
+<p>A <strong>check</strong> is a command that ends green (passed) or red (failed).</p>
+<p><strong>CI</strong> (continuous integration) means that checks run on every change, before the change joins <code>main</code>:</p>
+<ul>
+<li><strong>Every change.</strong> Nobody has to remember to run them.</li>
+<li><strong>The same checks.</strong> An, Tuan and every new person get the same rules.</li>
+<li><strong>A clean machine.</strong> GitHub runs them on a new computer. A file that exists only on An&rsquo;s laptop cannot help the change pass.</li>
+</ul>
+<p>With CI, An&rsquo;s pull request turns red on Friday, while the mistake is still on her branch.</p>
+<p>A red check does not block the merge button by itself. That is a repo setting. You learn it in Stage 8.</p>
+<h2>CD: getting a checked change to users</h2>
+<p><strong>CD</strong> (continuous delivery or continuous deployment) is the step that puts a checked change in front of users. To <strong>deploy</strong> is to do that step. Here it means: build the real tables that people read.</p>
+<p>With continuous delivery a person decides when to deploy. With continuous deployment a passing change deploys by itself.</p>
+<p>CI asks &ldquo;is this change good?&rdquo;. CD asks &ldquo;how does it reach users safely?&rdquo;.</p>
 <p><img alt="A change goes from a laptop to a pull request, to main and to production. A gate stands at each step, and dbt build in CI stops the typo Hanio." src="../../images/stage0/welcome/change_path.png" /></p>
+<h2>Four kinds of check in a data repo</h2>
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>The question it asks</th>
+<th>Tool in this course</th>
+<th>A mistake it catches</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Style</td>
+<td>Is the code clean and readable?</td>
+<td>ruff (Python), sqlfluff (SQL)</td>
+<td>An import that nothing uses</td>
+</tr>
+<tr>
+<td>Unit test</td>
+<td>Does this function give the right answer?</td>
+<td>pytest</td>
+<td>A price <code>12,5</code> that is read wrong</td>
+</tr>
+<tr>
+<td>Data test</td>
+<td>Is the data itself right?</td>
+<td><code>dbt build</code></td>
+<td>A city spelled <code>Hanio</code></td>
+</tr>
+<tr>
+<td>Workflow check</td>
+<td>Is the file that runs the checks valid?</td>
+<td>actionlint</td>
+<td>A job that needs a job that does not exist</td>
+</tr>
+</tbody>
+</table>
+<p>A <strong>workflow</strong> is the file that tells GitHub which checks to run and when.</p>
+<h2>Example: the city that does not exist</h2>
+<p>The city sheet has a typo: listing 4 is in <code>Hanio</code>. The practice repo normally corrects it in the model <code>stg_listings</code>. Suppose that correction is missing and nothing checks the data. The revenue table gets a fifth city:</p>
+<pre><code>| city    | paid_bookings | revenue |
+| ------- | ------------- | ------- |
+| Hoi An  |            72 | 6,507.5 |
+| Da Nang |            67 | 6,849.5 |
+| Sa Pa   |            72 | 8,268.0 |
+| Hanoi   |            61 | 4,215.0 |
+| Hanio   |            11 |   588.0 |
+</code></pre>
+<p>Nothing crashed. Hanoi is just 588 lower than it should be.</p>
+<p>The repo has a data test named <code>accepted_values</code>: the column <code>city</code> may only hold <code>Hanoi</code>, <code>Hoi An</code>, <code>Da Nang</code> or <code>Sa Pa</code>. <code>dbt build</code> runs that test and fails:</p>
+<pre><code>7 of 21 FAIL 1 accepted_values_stg_listings_city__Hanoi__Hoi_An__Da_Nang__Sa_Pa  [FAIL 1 in 0.17s]
+...
+14 of 21 SKIP relation dev.fct_bookings ........................................ [SKIP]
+...
+19 of 21 SKIP relation dev.city_revenue ........................................ [SKIP]
+...
+Done. PASS=12 WARN=0 ERROR=1 SKIP=8 NO-OP=0 REUSED=0 TOTAL=21
+</code></pre>
+<p><code>FAIL 1</code> means the test found one bad value. dbt then skips the tables built on top of it. In CI, this run turns the pull request red.</p>
+<h2>What this course covers</h2>
+<p>You add checks to one small repo: linters, pre-commit hooks, tests, GitHub Actions workflows, <code>dbt build</code>, releases and a deploy.</p>
+<p>You do <strong>not</strong> need a GitHub account for the exercises. You push nothing. Every check runs on your computer.</p>
+<p>The course does not teach git, SQL, Python or Docker again.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>&ldquo;CI is a website.&rdquo;</strong> CI is the habit of running checks on every change. GitHub Actions is one tool that runs them.</li>
+<li><strong>&ldquo;CI and CD are the same thing.&rdquo;</strong> CI checks a change. CD gets it to users.</li>
+<li><strong>&ldquo;The build did not crash, so the data is right.&rdquo;</strong> The <code>Hanio</code> table above did not crash. Only a data test noticed.</li>
+</ul>
 <p>Press <code>n</code> to move on.</p>
 </body>
 </html>

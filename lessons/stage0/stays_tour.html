@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>The practice repo and your tools</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>The practice repo and your tools</h1>
+<h2>The company</h2>
+<p><strong>stays</strong> is a small homestay booking app in Hanoi. Guests book listings. Every booking is one row.</p>
+<p>The people are Linh (founder), Tuan (engineer), An (analyst), Hoa (marketing) and Bao (sales).</p>
+<p>The data is small: 60 users, 24 listings and 400 bookings, in four cities.</p>
+<h2>The tree</h2>
+<pre><code>stays/          Python functions that clean raw values
+tests/          pytest tests for those functions
+scripts/        small Python scripts that later stages run
+warehouse/      a dbt project that runs on DuckDB
+pyproject.toml  the project and its tools
+README.md
+</code></pre>
+<p>There are a few more files at the top, some with names that start with a dot. <code>ls -a</code> shows them.</p>
+<p>GitHub reads workflows from <code>.github/workflows/</code>. The repo has no such folder yet. It appears when an exercise puts a workflow there.</p>
+<p><strong>dbt</strong> builds tables from SQL files. <strong>DuckDB</strong> is a database in one file. Inside <code>warehouse/</code>:</p>
+<ul>
+<li><code>seeds/</code> holds the raw CSV files. <code>dbt</code> loads them as tables.</li>
+<li><code>models/staging/</code> cleans them.</li>
+<li><code>models/marts/</code> builds the tables that people read, such as <code>city_revenue</code>.</li>
+<li>The <code>.yml</code> files next to the models hold the data tests.</li>
+<li><code>dbt build</code> loads the seeds, builds the models and runs the tests.</li>
+</ul>
+<h2>How an exercise works</h2>
+<p>Each exercise is <strong>one file</strong> in <code>exercises/</code>. <code>cicd-lab</code> builds a copy of the practice repo with your file in its place.</p>
+<p>Run it from the course folder:</p>
+<pre><code class="language-bash">uv run cicd-lab ready_check
+</code></pre>
+<pre><code>Built playground/ready_check/ with your file at answers.yml
+Next: cd playground/ready_check
+</code></pre>
+<ul>
+<li><code>ready_check</code> is the id of the exercise.</li>
+<li>The copy is in <code>playground/ready_check/</code>, with its own git history.</li>
+<li><code>cicd-lab</code> deletes and rebuilds that folder every time. Edit the file in <code>exercises/</code>, not the copy.</li>
+</ul>
+<p>The loop is: edit the file, build the repo, look around, press <code>v</code>.</p>
+<p><img alt="The file first_workflow.yml in exercises is copied by cicd-lab into the practice repo in playground, as .github/workflows/ci.yml." src="../../images/stage0/stays_tour/lab_copy.png" /></p>
+<h2>Exit codes</h2>
+<p>Every command ends with a number, its <strong>exit code</strong>. <code>0</code> means it passed. Any other number means it failed. CI decides green or red from this number, not from the words on the screen.</p>
+<p><code>echo $?</code> prints the exit code of the last command. Run it right away: the next command replaces the number.</p>
+<h3>Try it</h3>
+<p>Turn on the course&rsquo;s tools, build a clean copy and go into it:</p>
+<pre><code class="language-bash">cd ~/learn_cicd
+source .venv/bin/activate
+uv run cicd-lab ready_check
+cd playground/ready_check
+</code></pre>
+<p><strong>ruff</strong> checks Python code. On the clean repo:</p>
+<pre><code>$ ruff check .
+All checks passed!
+$ echo $?
+0
+</code></pre>
+<p>Now add a file with an import that nothing uses:</p>
+<pre><code>$ echo 'import os' &gt; stays/extra.py
+$ ruff check .
+F401 [*] `os` imported but unused
+ --&gt; stays/extra.py:1:8
+  |
+1 | import os
+  |        ^^
+help: Remove unused import: `os`
+  |
+  - import os
+  |
+
+Found 1 error.
+[*] 1 fixable with `--fix`.
+$ echo $?
+1
+</code></pre>
+<ul>
+<li><code>F401</code> is the name of the rule.</li>
+<li><code>stays/extra.py:1:8</code> is the file, line 1, column 8.</li>
+<li><code>rm stays/extra.py</code> removes the file again.</li>
+</ul>
+<p>In the lab you type <code>ruff check .</code>, because you turned on the course&rsquo;s tools. In a workflow you write <code>uv run ruff check .</code>, because a new machine has nothing turned on.</p>
+<p>To run dbt, step into <code>warehouse/</code>. The brackets bring you back afterwards:</p>
+<pre><code class="language-bash">(cd warehouse &amp;&amp; dbt build)
+echo $?
+</code></pre>
+<h2>Tools and versions</h2>
+<p>The course installs fixed versions, so your output matches the lessons.</p>
+<table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>Version</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ruff</td>
+<td>0.17.8</td>
+<td>lints and formats Python</td>
+</tr>
+<tr>
+<td>sqlfluff</td>
+<td>4.6.1</td>
+<td>lints SQL</td>
+</tr>
+<tr>
+<td>pytest</td>
+<td>9.2.0</td>
+<td>runs Python tests</td>
+</tr>
+<tr>
+<td>pre-commit</td>
+<td>4.7.0</td>
+<td>runs checks before a commit</td>
+</tr>
+<tr>
+<td>dbt</td>
+<td>1.12.8</td>
+<td>builds and tests tables</td>
+</tr>
+<tr>
+<td>actionlint</td>
+<td>1.7.12</td>
+<td>checks workflow files</td>
+</tr>
+</tbody>
+</table>
+<p>Most tools answer <code>--version</code> with one line. <code>dbt</code> prints more:</p>
+<pre><code>$ dbt --version
+Core:
+  - installed: 1.12.8
+  - latest:    1.12.8 - Up to date!
+
+Plugins:
+  - duckdb: 1.12.0 - Up to date!
+...
+</code></pre>
+<p>Your number is the one next to <code>installed</code>. dbt may also print a notice that dbt v2 is available. The course stays on 1.12.8. Do not upgrade.</p>
+<h2>Docker and act</h2>
+<p><strong>act</strong> runs a GitHub workflow on your computer, inside Docker. Only the three exercises of Stage 6 need the two. You can set them up later. The README says how.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong><code>command not found: ruff</code>.</strong> The course&rsquo;s tools are off. Run <code>source .venv/bin/activate</code> from the course folder.</li>
+<li><strong>Editing inside <code>playground/</code>.</strong> The next <code>cicd-lab</code> deletes your edit.</li>
+<li><strong>Running <code>cicd-lab</code> from inside <code>playground/</code>.</strong> Go back to the course folder first: <code>cd ~/learn_cicd</code>.</li>
+<li><strong>Reading <code>echo $?</code> too late.</strong> It shows the last command only. A second <code>echo $?</code> shows the result of the first <code>echo</code>.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>
