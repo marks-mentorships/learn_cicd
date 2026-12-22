@@ -81,6 +81,10 @@ FAILED tests/test_demo.py::test_sharp - assert 6 == 5
 </code></pre>
 <p><code>test_weak</code> still passes: 6 is more than 0. So are 100 and every other wrong answer above 0. <code>assert result</code> is just as weak, because every number except 0 counts as true.</p>
 <p>Read a failure from the lines that start with <code>E</code>. Here: the code said 6, the test expected 5.</p>
+<p>Put the code back before you go on:</p>
+<pre><code class="language-bash">git restore stays/clean.py
+</code></pre>
+<p><code>git restore</code> throws away your edits to that file and brings back the committed version.</p>
 <p><img alt="One function, count_nights, has two bugs. The weak test is a net with big holes and both bugs fall through. The sharp tests are a fine net and catch both." src="../../images/stage3/tests_that_fail/two_nets.png" /></p>
 <p>The picture shows a second bug: the function accepts a check-out on the same day. <code>== 5</code> does not catch that one. You need a test that calls the function with that input, which is what <code>pytest.raises</code> is for.</p>
 <h2>Edge cases in data code</h2>
@@ -196,7 +200,6 @@ tests/test_price.py::test_negative_price_is_refused PASSED               [100%]
 <p>Then undo the change:</p>
 <pre><code class="language-bash">git restore stays/clean.py
 </code></pre>
-<p><code>git restore</code> throws away your edits to that file and brings back the committed version.</p>
 <p>The two exercises after this page do step 2 for you. The check runs your tests on the correct code, then on broken copies.</p>
 <h2>Common mistakes</h2>
 <ul>

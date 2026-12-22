@@ -159,7 +159,7 @@ addopts = [&quot;--strict-markers&quot;, &quot;-m&quot;, &quot;not slow&quot;]
 </code></pre>
 <ul>
 <li><code>markers</code> registers each marker name, with a short description after the colon.</li>
-<li><code>addopts</code> holds options that pytest adds to every run. Each word is its own item in the list.</li>
+<li><code>addopts</code> holds options that pytest adds to every run. Each option and each value is its own item. <code>not slow</code> is one value, so it stays together.</li>
 <li><code>--strict-markers</code> turns an unregistered marker into an error.</li>
 </ul>
 <p>Add the last two lines to the lab&rsquo;s <code>pyproject.toml</code>. Now a plain run skips the slow test:</p>
@@ -226,7 +226,7 @@ $ echo $?
 <ul>
 <li>No row that should be left out. The test then cannot catch a wrong filter.</li>
 <li>Only one row per group. A sum and a largest value are then the same number.</li>
-<li>Writing <code>addopts</code> as <code>["-m not slow"]</code>. Keep <code>"-m"</code> and <code>"not slow"</code> as two items.</li>
+<li>Splitting <code>not slow</code> into <code>"not", "slow"</code> in <code>addopts</code>. pytest then reads <code>slow</code> as a file name and stops with <code>ERROR: file or directory not found: slow</code>.</li>
 <li>Using a marker without registering it.</li>
 </ul>
 <p>Press <code>n</code> and do the exercise.</p>

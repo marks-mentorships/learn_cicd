@@ -12,8 +12,8 @@ arrow([[640,260],[520,300],[490,370]]);arrow([[1360,260],[1480,300],[1510,370]])
 // weak
 text('weak test',490,430,50);text('assert nights > 0',490,485,40,'middle',GREY);
 net(90,620,800,200,200);
-arrow([[290,540],[290,720],[290,920]],{strokeWidth:2.4});arrow([[690,540],[690,720],[690,920]],{strokeWidth:2.4});
-bug(290,990,'bug 1');bug(690,990,'bug 2');
+arrow([[190,540],[190,720],[190,920]],{strokeWidth:2.4});arrow([[790,540],[790,720],[790,920]],{strokeWidth:2.4});
+bug(190,990,'bug 1');bug(790,990,'bug 2');
 text('both get through: the test stays green',490,1170,40);
 // sharp
 highlight(1110,385,800,115);

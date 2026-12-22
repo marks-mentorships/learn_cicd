@@ -98,6 +98,14 @@ FAILED tests/test_demo.py::test_sharp - assert 6 == 5
 
 Read a failure from the lines that start with `E`. Here: the code said 6, the test expected 5.
 
+Put the code back before you go on:
+
+```bash
+git restore stays/clean.py
+```
+
+`git restore` throws away your edits to that file and brings back the committed version.
+
 ![One function, count_nights, has two bugs. The weak test is a net with big holes and both bugs fall through. The sharp tests are a fine net and catch both.](../../images/stage3/tests_that_fail/two_nets.png)
 
 The picture shows a second bug: the function accepts a check-out on the same day. `== 5` does not catch that one. You need a test that calls the function with that input, which is what `pytest.raises` is for.
@@ -208,8 +216,6 @@ Then undo the change:
 ```bash
 git restore stays/clean.py
 ```
-
-`git restore` throws away your edits to that file and brings back the committed version.
 
 The two exercises after this page do step 2 for you. The check runs your tests on the correct code, then on broken copies.
 
