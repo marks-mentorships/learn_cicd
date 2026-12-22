@@ -78,7 +78,9 @@ The **rule code** names the rule. `ruff rule F401` explains it. The letters name
 | `F` | wrong or unused names (Pyflakes) | `F401` unused import |
 | `I` | import order (isort) | `I001` imports not sorted |
 | `B` | likely bugs (flake8-bugbear) | `B006` mutable default argument |
-| `UP` | old Python syntax (pyupgrade) | `UP045` `Optional[X]` instead of `X \| None` |
+| `UP` | old Python syntax (pyupgrade) | `UP006` `List[int]` instead of `list[int]` |
+
+`UP045` is in the same family. It asks for `X | None` instead of `Optional[X]`.
 
 ## `ruff check --fix`
 

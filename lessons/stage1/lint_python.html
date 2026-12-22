@@ -92,10 +92,11 @@ stays/extra.py:4:23: B006 Do not use mutable data structures for parameter defau
 <tr>
 <td><code>UP</code></td>
 <td>old Python syntax (pyupgrade)</td>
-<td><code>UP045</code> <code>Optional[X]</code> instead of <code>X \| None</code></td>
+<td><code>UP006</code> <code>List[int]</code> instead of <code>list[int]</code></td>
 </tr>
 </tbody>
 </table>
+<p><code>UP045</code> is in the same family. It asks for <code>X | None</code> instead of <code>Optional[X]</code>.</p>
 <h2><code>ruff check --fix</code></h2>
 <pre><code class="language-bash">ruff check --fix stays/extra.py
 </code></pre>

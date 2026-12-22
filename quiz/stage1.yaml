@@ -20,7 +20,7 @@ questions:
     prompt: "Why does CI run `ruff format --check` and not `ruff format`?"
     options:
       a: "`--check` also runs all of the linter rules for you"
-      b: "`--check` fails the run and leaves the files unchanged"
+      b: "`--check` exits 1 on unformatted files, writes nothing"
       c: "`ruff format` cannot read files on a GitHub runner"
       d: "`--check` commits the formatted files back to your repo"
     answer: b
