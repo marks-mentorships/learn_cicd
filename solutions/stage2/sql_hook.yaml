@@ -1,0 +1,13 @@
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: ruff check --force-exclude
+        language: unsupported
+        types: [python]
+      - id: sqlfluff-lint
+        name: sqlfluff lint
+        entry: sqlfluff lint
+        language: unsupported
+        files: ^warehouse/models/.*\.sql$

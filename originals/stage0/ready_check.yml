@@ -1,0 +1,22 @@
+# Exercise: Check your tools
+#
+# Goal: make sure every tool in this course works on your computer.
+#
+# Run each command below and write the version number next to its name.
+# Write only the number, in quotes. Example: "1.2.3".
+#
+#     ruff --version          sqlfluff --version     pytest --version
+#     pre-commit --version    dbt --version          actionlint --version
+#
+# dbt prints several numbers. Use the one next to "installed" under "Core".
+# If a command is not found, activate the course environment first:
+#     source .venv/bin/activate
+#
+# Check it: press v in cicd-learn.
+
+ruff: ""
+sqlfluff: ""
+pytest: ""
+pre-commit: ""
+dbt: ""
+actionlint: ""

@@ -1,0 +1,35 @@
+# Exercise: Publish from a tag
+#
+# Goal: when somebody pushes a tag such as v1.3.0, publish a release.
+#
+#   1. Start on tags that begin with v, and on nothing else.
+#   2. Give the workflow only the permission contents: write. gh needs it.
+#   3. In the step "Check the version", stop with an error unless the tag is
+#      the letter v plus the version in pyproject.toml. `uv version --short`
+#      prints that version. GITHUB_REF_NAME holds the tag.
+#   4. Run the tests before publishing.
+#
+# The last step is written for you.
+#
+# Try it:
+#     uv run cicd-lab release_workflow
+#     cd playground/release_workflow && actionlint
+# Check it: press v in cicd-learn.
+
+name: Release
+on: push
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked
+      - name: Check the version
+        run: echo "tag $GITHUB_REF_NAME, version $(uv version --short)"
+      # TODO: the tests
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes

@@ -1,0 +1,30 @@
+# Exercise: Add a CI target
+#
+# Goal: give CI its own target, so a pull request never writes to dev or prod.
+#
+# Add an output named `ci`:
+#   1. DuckDB, 4 threads, the same `path` line as the other outputs
+#   2. the schema comes from the environment variable DBT_SCHEMA. When it is not
+#      set, use the schema `ci`
+#
+# `dev` stays the default target.
+#
+# Try it:
+#     uv run cicd-lab ci_target
+#     cd playground/ci_target/warehouse && DBT_SCHEMA=pr_12 dbt build --target ci
+# Check it: press v in cicd-learn.
+
+stays:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('STAYS_DB', 'stays.duckdb') }}"
+      schema: dev
+      threads: 4
+    # TODO: ci
+    prod:
+      type: duckdb
+      path: "{{ env_var('STAYS_DB', 'stays.duckdb') }}"
+      schema: prod
+      threads: 4

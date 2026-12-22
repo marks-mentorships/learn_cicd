@@ -1,0 +1,25 @@
+# Exercise: Read the exit codes
+#
+# Goal: run the four checks that CI will run later, and read their exit codes.
+#
+# Somebody left two mistakes in this copy of the repo. Build it, then run each
+# check, and right after each one run: echo $?
+#
+#     ruff check .
+#     pytest -q
+#     sqlfluff lint warehouse/models
+#     (cd warehouse && dbt build)
+#
+# Write the four exit codes as numbers. In `blocks_merge`, list the names of the
+# checks that should stop this change (ruff, pytest, sqlfluff, dbt), in that order.
+#
+# Try it:
+#     uv run cicd-lab exit_codes
+#     cd playground/exit_codes
+# Check it: press v in cicd-learn.
+
+ruff:
+pytest:
+sqlfluff:
+dbt:
+blocks_merge: []

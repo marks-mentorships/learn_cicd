@@ -1,0 +1,38 @@
+# Exercise: Pass a file between jobs
+#
+# Goal: `build` makes a warehouse file, and `report` prints revenue per city from it.
+#
+# Right now `report` fails: it starts on an empty machine, so the file is missing.
+#
+#   1. In `build`, upload warehouse/stays.duckdb as an artifact named `warehouse`.
+#      If the file does not exist, the step must fail.
+#   2. In `report`, wait for `build` and download the artifact into the folder
+#      warehouse, so that the last step finds the file.
+#
+# Try it:
+#     uv run cicd-lab pass_artifact
+#     cd playground/pass_artifact && actionlint
+# Check it: press v in cicd-learn.
+
+name: Report
+on: workflow_dispatch
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked
+      - run: uv run dbt build --target prod
+        working-directory: warehouse
+      # TODO: upload the file
+
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked
+      # TODO: download the file
+      - run: uv run python scripts/report.py warehouse/stays.duckdb prod

@@ -1,0 +1,30 @@
+# Exercise: A workflow that checks Python
+#
+# Goal: run the Python checks on every pull request and on every push to main.
+#
+# Complete the job `check`. After the install step it must run, in this order:
+#   1. ruff's linter on the whole repo
+#   2. ruff's formatter, in the mode that only reports
+#   3. pytest
+#
+# Start each command with `uv run`, so it uses the versions from uv.lock.
+# A pull request into any branch starts the workflow. A push starts it on main only.
+#
+# Try it:
+#     uv run cicd-lab first_workflow
+#     cd playground/first_workflow && actionlint
+# Check it: press v in cicd-learn.
+
+name: CI
+on:
+  pull_request:
+  # TODO: pushes to main
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      # TODO: copy the repo onto the runner
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked
+      # TODO: the three checks

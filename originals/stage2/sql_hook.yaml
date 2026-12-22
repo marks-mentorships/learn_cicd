@@ -1,0 +1,22 @@
+# Exercise: Add a SQL hook with a scope
+#
+# Goal: lint SQL before every commit, but only the dbt models.
+#
+# Add a local hook with the id `sqlfluff-lint` that runs `sqlfluff lint`.
+# It must check .sql files in warehouse/models/ and leave the others alone:
+# people keep rough queries in warehouse/analyses/, and that is fine.
+#
+# Try it:
+#     uv run cicd-lab sql_hook --variant messy_analysis
+#     cd playground/sql_hook && pre-commit run --all-files
+# Check it: press v in cicd-learn.
+
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: ruff check --force-exclude
+        language: unsupported
+        types: [python]
+      # TODO: the sqlfluff-lint hook

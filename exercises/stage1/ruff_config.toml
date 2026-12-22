@@ -1,0 +1,46 @@
+# Exercise: Choose the ruff rules
+#
+# Goal: put the team's ruff rules in pyproject.toml, so everybody gets the same result.
+#
+# At the TODO, set up ruff so that:
+#   1. lines may be 88 characters long
+#   2. the code targets Python 3.12
+#   3. these rule families are on, and only these: E, F, I, B, UP
+#   4. files in tests/ may have longer lines (ignore E501 for them, nothing else)
+#
+# Leave the rest of the file alone.
+#
+# Try it:
+#     uv run cicd-lab ruff_config --variant lint_probe
+#     cd playground/ruff_config && ruff check .
+# Check it: press v in cicd-learn.
+
+[project]
+name = "stays"
+version = "1.3.0"
+description = "Data repo for a small homestay booking app in Hanoi"
+requires-python = ">=3.12"
+dependencies = [
+    "dbt-core==1.12.8",
+    "dbt-duckdb==1.12.0",
+    "duckdb==2.0.1",
+]
+
+[dependency-groups]
+dev = [
+    "actionlint-py==1.7.12.25",
+    "pre-commit==4.7.0",
+    "pytest==9.2.0",
+    "ruff==0.17.8",
+    "sqlfluff==4.6.1",
+]
+
+[tool.uv]
+package = false
+exclude-newer = "2026-12-20T00:00:00Z"
+
+# TODO: the ruff settings
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

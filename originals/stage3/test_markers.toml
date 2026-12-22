@@ -1,0 +1,52 @@
+# Exercise: Keep slow tests out of the quick run
+#
+# Goal: a plain `pytest` run skips slow tests, and `pytest -m slow` runs them.
+#
+# In [tool.pytest.ini_options]:
+#   1. register a marker named `slow`, with a short description
+#   2. add options so that every run leaves out slow tests
+#   3. add the option that turns an unknown marker into an error, so a typo such
+#      as @pytest.mark.slwo cannot hide a test
+#
+# Keep testpaths and pythonpath as they are.
+#
+# Try it:
+#     uv run cicd-lab test_markers --variant slow_tests
+#     cd playground/test_markers && pytest -q; pytest -q -m slow
+# Check it: press v in cicd-learn.
+
+[project]
+name = "stays"
+version = "1.3.0"
+description = "Data repo for a small homestay booking app in Hanoi"
+requires-python = ">=3.12"
+dependencies = [
+    "dbt-core==1.12.8",
+    "dbt-duckdb==1.12.0",
+    "duckdb==2.0.1",
+]
+
+[dependency-groups]
+dev = [
+    "actionlint-py==1.7.12.25",
+    "pre-commit==4.7.0",
+    "pytest==9.2.0",
+    "ruff==0.17.8",
+    "sqlfluff==4.6.1",
+]
+
+[tool.uv]
+package = false
+exclude-newer = "2026-12-20T00:00:00Z"
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+# TODO: the marker and the options

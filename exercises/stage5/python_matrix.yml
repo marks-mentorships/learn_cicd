@@ -1,0 +1,25 @@
+# Exercise: Test on several Python versions
+#
+# Goal: run the tests on Python 3.12, 3.13 and 3.14 with one job.
+#
+#   1. Add a matrix with the key `python-version` and the three versions, as text.
+#   2. If one version fails, the others must still finish.
+#   3. Give the version to setup-uv. Its input is called `python-version`.
+#
+# Try it:
+#     uv run cicd-lab python_matrix
+#     cd playground/python_matrix && actionlint
+# Check it: press v in cicd-learn.
+
+name: CI
+on: pull_request
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    # TODO: the matrix
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked
+      - run: uv run pytest

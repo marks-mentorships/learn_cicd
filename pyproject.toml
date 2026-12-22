@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cicd-learn"
+version = "0.1.0"
+description = "Learn CI/CD for data projects: an interactive terminal course."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "learn-engine @ git+https://github.com/marks-mentorships/learn_engine@v0.1.1",
+    "actionlint-py==1.7.12.25",
+    "dbt-core==1.12.8",
+    "dbt-duckdb==1.12.0",
+    "duckdb==2.0.1",
+    "pre-commit==4.7.0",
+    "pytest==9.2.0",
+    "ruff==0.17.8",
+    "sqlfluff==4.6.1",
+]
+
+[project.scripts]
+cicd-learn = "cli.main:app"
+cicd-lab = "verifier.lab:main"
+
+[tool.uv]
+exclude-newer = "2026-12-20T00:00:00Z"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["cli*", "verifier*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

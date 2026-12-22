@@ -1,0 +1,21 @@
+name: Warehouse
+on: pull_request
+
+jobs:
+  warehouse:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked
+      - run: uv run sqlfluff lint warehouse/models
+      - name: Build and test the models
+        working-directory: warehouse
+        env:
+          DBT_SCHEMA: pr_${{ github.event.number }}
+        run: uv run dbt build --target ci
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: run-results
+          path: warehouse/target/run_results.json

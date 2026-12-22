@@ -1,0 +1,34 @@
+# Exercise: Green in the linter, red in a run
+#
+# Goal: make this workflow pass in a real run.
+#
+# actionlint finds nothing wrong here, but the workflow fails when it runs.
+# There are two problems. Run it with act, read the first ❌ line and the lines
+# above it, fix the cause, and run it again.
+#
+# You need Docker running, act installed and the image built. The lesson
+# "A real run on your own computer" shows how. No Docker? Press s to skip.
+#
+# Try it:
+#     uv run cicd-lab act_first_run
+#     cd playground/act_first_run && act push --trust-project-actrc
+# Check it: press v in cicd-learn.
+
+name: CI
+on: push
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked
+      - run: uv run pytest
+
+  warehouse:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked
+      - run: uv run dbt build

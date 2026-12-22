@@ -1,0 +1,17 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  # Solutions pass, untouched scaffolds fail, all in a temporary copy.
+  # The runner has no act and no cicd-runner image, so the 3 exercises of stage 6 are skipped there.
+  course:
+    uses: marks-mentorships/.github/.github/workflows/course-ci.yml@main
+    with:
+      python-version: '3.12'
+      pytest-args: '-q -rs'

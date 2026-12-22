@@ -1,0 +1,33 @@
+# Exercise: Pass a value between jobs
+#
+# Goal: `count` counts the bookings, and `publish` prints the number.
+#
+# It does not work: the file rows.txt exists only on the machine of the first job.
+# For one small value an output is simpler than an artifact.
+#
+#   1. In `count`, write rows=<number> to the file $GITHUB_OUTPUT.
+#      Give the step an id, and declare `rows` in the job's `outputs`.
+#   2. In `publish`, wait for `count` and print: 400 bookings
+#      Read the number from the output, through an env variable.
+#
+# No Docker? Press s to skip.
+#
+# Try it:
+#     uv run cicd-lab act_outputs
+#     cd playground/act_outputs && act push --trust-project-actrc
+# Check it: press v in cicd-learn.
+
+name: Count
+on: push
+
+jobs:
+  count:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: tail -n +2 warehouse/seeds/raw_bookings.csv | wc -l | tr -d ' ' > rows.txt
+
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "$(cat rows.txt) bookings"

@@ -1,0 +1,22 @@
+# Exercise: Write your first hooks
+#
+# Goal: run ruff before every commit.
+#
+# The first hook is written for you. Add a second one with the id `ruff-format`.
+# It must report files that are not formatted, without changing them.
+# Give both hooks `types: [python]`, so that they get only Python files.
+#
+# Try it:
+#     uv run cicd-lab first_hooks --variant bad_format
+#     cd playground/first_hooks && pre-commit run --all-files
+# Check it: press v in cicd-learn.
+
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: ruff check --force-exclude
+        language: unsupported
+        # TODO: Python files only
+      # TODO: the ruff-format hook

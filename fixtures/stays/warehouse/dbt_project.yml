@@ -1,0 +1,19 @@
+name: stays
+version: "1.0.0"
+profile: stays
+
+flags:
+  send_anonymous_usage_stats: false
+
+seeds:
+  stays:
+    raw_listings:
+      +column_types:
+        price_per_night: varchar
+
+models:
+  stays:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table

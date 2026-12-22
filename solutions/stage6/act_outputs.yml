@@ -1,0 +1,22 @@
+name: Count
+on: push
+
+jobs:
+  count:
+    runs-on: ubuntu-latest
+    outputs:
+      rows: ${{ steps.count.outputs.rows }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: count
+        run: |
+          rows=$(tail -n +2 warehouse/seeds/raw_bookings.csv | wc -l | tr -d ' ')
+          echo "rows=$rows" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: count
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          ROWS: ${{ needs.count.outputs.rows }}
+        run: echo "$ROWS bookings"

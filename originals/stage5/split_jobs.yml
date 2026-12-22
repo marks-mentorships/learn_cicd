@@ -1,0 +1,31 @@
+# Exercise: Split one job into three
+#
+# Goal: replace the single job with three jobs named lint, test and warehouse.
+#
+#   lint       ruff check and ruff format --check
+#   test       pytest
+#   warehouse  dbt build, in the folder warehouse/
+#
+# lint and test start at the same time. warehouse starts only when both are green.
+# Remember that every job starts on an empty machine.
+#
+# Try it:
+#     uv run cicd-lab split_jobs
+#     cd playground/split_jobs && actionlint
+# Check it: press v in cicd-learn.
+
+name: CI
+on: pull_request
+
+jobs:
+  everything:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pytest
+      - run: uv run dbt build
+        working-directory: warehouse

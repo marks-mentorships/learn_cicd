@@ -10,7 +10,9 @@ build/
 progress.txt
 curriculum.html
 certificate.html
-certificate.html
 
 # Built by cicd-lab and the verifier
 playground/
+
+# May be a symlink, so no slash at the end
+drawings/node_modules

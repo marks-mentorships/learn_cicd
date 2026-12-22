@@ -1,0 +1,14 @@
+models:
+  - name: stg_bookings
+    columns:
+      - name: listing_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_listings')
+                field: listing_id
+
+  - name: fct_bookings
+    columns:
+      - name: booking_id
+        data_tests: [unique, not_null]

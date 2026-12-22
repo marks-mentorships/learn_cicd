@@ -1,0 +1,5 @@
+ruff: 1
+pytest: 0
+sqlfluff: 0
+dbt: 1
+blocks_merge: [ruff, dbt]

@@ -1,0 +1,7 @@
+name: Set up uv (offline stand-in)
+description: The practice runner image already has uv, so act uses this instead of downloading the real action
+runs:
+  using: composite
+  steps:
+    - run: uv --version
+      shell: bash

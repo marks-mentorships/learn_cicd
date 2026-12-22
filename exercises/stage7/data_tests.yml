@@ -1,0 +1,27 @@
+# Exercise: Tests that guard the data
+#
+# Goal: make `dbt build` fail when the bookings data is broken.
+#
+# Two bad files reached the team last month:
+#   - booking 44 appeared twice, so its revenue counted double
+#   - booking 44 pointed to listing 99, which does not exist
+#
+# Add tests to stop both. Think about where each problem is still visible:
+# fct_bookings joins to listings, so a booking without a listing disappears there.
+# That is why this file also describes stg_bookings.
+#
+# Try it:
+#     uv run cicd-lab data_tests --variant orphan_booking
+#     cd playground/data_tests/warehouse && dbt build
+# Check it: press v in cicd-learn.
+
+models:
+  - name: stg_bookings
+    columns:
+      - name: listing_id
+        # TODO: every listing_id must exist in stg_listings
+
+  - name: fct_bookings
+    columns:
+      - name: booking_id
+        # TODO: no booking twice, and none without an id

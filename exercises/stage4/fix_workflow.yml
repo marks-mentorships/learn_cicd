@@ -1,0 +1,41 @@
+# Exercise: Repair a broken workflow
+#
+# Goal: make actionlint report nothing, and make both jobs do their work.
+#
+# This workflow has 5 mistakes. GitHub would refuse it. Run actionlint, read the
+# line number and the message, fix one mistake, and run it again. It prints six
+# messages, because one of the mistakes causes two.
+#
+# Do not rename or delete the jobs. `test` must still wait for `lint`.
+#
+# Try it:
+#     uv run cicd-lab fix_workflow
+#     cd playground/fix_workflow && actionlint
+# Check it: press v in cicd-learn.
+
+name: CI
+on:
+  pull_requests:
+    branches: [main]
+
+jobs:
+  lint:
+    runs_on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked
+      - run: uv run ruff check .
+
+  test:
+    needs: linter
+    runs-on: ubuntu-latest
+    env:
+      BRANCH: ${{ github.branch }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked
+      - name: Run the tests
+        run: echo "testing $BRANCH"
+        run: uv run pytest

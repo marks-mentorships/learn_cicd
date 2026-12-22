@@ -1,0 +1,39 @@
+# Exercise: Find the checks that cannot fail
+#
+# Goal: this workflow is always green, even when the code is broken. Make it honest.
+#
+# Each of the three checks hides its failure in a different way. Fix all three.
+# Keep the test report: the file test-report.txt must still be written, and it
+# must be uploaded when the tests fail too. That is when somebody reads it.
+#
+# Try it:
+#     uv run cicd-lab honest_checks --variant bad_test
+#     cd playground/honest_checks && (pytest | tee test-report.txt); echo $?
+# Check it: press v in cicd-learn.
+
+name: CI
+on: pull_request
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked
+      - run: uv run ruff check . || true
+      - run: uv run ruff format --check .
+        continue-on-error: true
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked
+      - name: Run the tests
+        run: uv run pytest | tee test-report.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: test-report
+          path: test-report.txt

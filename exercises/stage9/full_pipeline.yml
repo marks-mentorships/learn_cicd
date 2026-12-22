@@ -1,0 +1,26 @@
+# Exercise: The whole pipeline
+#
+# Goal: write the CI workflow of the stays repo. Use what you learned.
+#
+#   1. It starts on pull requests into main and on pushes to main.
+#      It may only read the code.
+#   2. `lint` runs ruff check, ruff format --check, and sqlfluff on
+#      warehouse/models.
+#   3. `test` runs pytest on Python 3.12 and 3.13, and lets both finish.
+#   4. `warehouse` waits for lint and test, and runs dbt build with the target ci.
+#   5. `ci-ok` is the one check that the branch rule requires. It needs the other
+#      three and always runs. It fails unless all three succeeded.
+#
+# Try it:
+#     uv run cicd-lab full_pipeline
+#     cd playground/full_pipeline && actionlint
+# Check it: press v in cicd-learn.
+
+name: CI
+on: workflow_dispatch
+
+jobs:
+  ci-ok:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "everything is fine"

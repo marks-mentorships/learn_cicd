@@ -1,0 +1,35 @@
+# Exercise: Pin hooks from other repos
+#
+# Goal: repair this config, so that everybody runs the same published hooks.
+#
+#   1. `rev` must be a tag, not a branch:
+#        pre-commit-hooks   v6.0.0
+#        ruff-pre-commit    v0.17.8
+#        sqlfluff           version 4.6.1 (look at how this project writes its tags)
+#   2. Add the hooks `detect-private-key` and `check-added-large-files` to the
+#      first repo. Large files are those over 500 KB: pass --maxkb=500.
+#   3. In the ruff repo, `ruff` is an old name. Use `ruff-check`, and add
+#      `ruff-format` after it.
+#
+# This exercise reads your file. It does not download the hooks.
+#
+# Try it:
+#     uv run cicd-lab pinned_hooks
+#     cd playground/pinned_hooks && pre-commit validate-config
+# Check it: press v in cicd-learn.
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: main
+    hooks:
+      - id: check-yaml
+      # TODO: two more hooks
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: main
+    hooks:
+      - id: ruff
+  - repo: https://github.com/sqlfluff/sqlfluff
+    rev: v4.6.1
+    hooks:
+      - id: sqlfluff-lint
+        files: ^warehouse/models/

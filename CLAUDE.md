@@ -4,7 +4,7 @@ An interactive, rustlings-style CLI course (`cicd-learn`) on CI/CD for data proj
 
 The course runs on the shared engine (`learn_engine`). This repo holds only content, `fixtures/`, `verifier/` and a short `cli/main.py`. The clone lives at `~/learn_cicd`.
 
-[SPEC.md](SPEC.md) has the design of every item: goal, outline, task, scaffold, solution, check, hints and quiz topics. Read your stage there before you write.
+[SPEC.md](SPEC.md) has the design of every item: goal, outline, task, scaffold, solution, check, hints and quiz topics. Read your stage there before you write. Its code blocks are already unpacked: the files in the repo are the source now. Do not run its unpack script again. Words are defined in [GLOSSARY.md](GLOSSARY.md).
 
 ## Files for one item
 
@@ -17,11 +17,9 @@ The course runs on the shared engine (`learn_engine`). This repo holds only cont
 | Check | `repo_checks` on the item in `curriculum.yaml` |
 | Hints | `hints/stageN/<id>.md`: exactly 3 `## Hint N` sections |
 | Quiz | `quiz/stageN.yaml`, attached to the stage's last item |
-| Drawings | `images/stageN/<id>/` |
+| Drawing | `drawings/src/stageN/<lesson id>/<name>.js` and its built `images/stageN/<lesson id>/<name>.png` |
 
 An exercise's `lesson:` points at the page that teaches it. One page serves several exercises. An `id` never changes: `progress.txt` stores it.
-
-After writing Markdown, build the HTML: `uv run python build_lessons.py lessons/stageN/<id>.md`. Never edit `.html` by hand.
 
 ## Writing style
 
@@ -89,9 +87,54 @@ One file per stage, 8 to 12 questions: `multiple_choice` with options `a` to `d`
 - Spread the correct answers across a, b, c and d.
 - The engine shuffles the options. In an explanation write "option b"; never "the first option" or "all of the above".
 
-## Drawings
+## Building lessons and drawings
 
-Ink on white, handwriting, one violet highlight on the point, at most one blue accent. Each lesson in SPEC.md names one diagram to draw. Use real file names, commands and numbers. The alt text says what the picture shows. Open every picture and check for cut-off text, overlaps and wrong data.
+Run every command from the course folder.
+
+**A lesson page.** The Markdown source is `lessons/stageN/<id>.md`. The `.html` is built next to it. Commit both. Never edit the `.html` by hand.
+
+```bash
+uv run python build_lessons.py lessons/stageN/<id>.md    # one page; no path builds every page
+```
+
+Name your pages in the command. Building everything also rewrites the pages of other stages.
+
+**A drawing.** One script makes one picture. The folder is the id of the lesson that shows it. `<name>` is lower case with underscores.
+
+| What | Path |
+|---|---|
+| Script | `drawings/src/stageN/<lesson id>/<name>.js` |
+| Picture | `images/stageN/<lesson id>/<name>.png` |
+| In the lesson | `![What the picture says.](../../images/stageN/<lesson id>/<name>.png)` |
+
+```bash
+~/.nvm/versions/node/v22.23.2/bin/node drawings/render.mjs drawings/src/stageN/<lesson id>/<name>.js
+```
+
+Use Node 22. Always name your file: without one, the command renders every drawing. [drawings/README.md](drawings/README.md) has the one-time install.
+
+The script starts with three comment lines, then the drawing code:
+
+```js
+// size: 2000x1100
+// out: images/stage0/welcome/change_path.png
+// Reader gets: <one sentence: what the reader understands at a glance>
+```
+
+The helpers are defined at the top of `drawings/render.mjs`: `rect ell line curve arrow highlight text lines cyl frame person signature`, and the colours `INK GREY BLUE VIOLET`. `drawings/src/stage0/welcome/change_path.js` is a small example.
+
+**Style.**
+
+- Ink on white, drawn with rough.js, handwriting for every word. Lower case, except names, code and file names.
+- 2000 wide, 900 to 1450 tall. Lessons show the picture at about 812 pixels, so text is 34 or bigger, and code 36 to 44.
+- At most one violet `highlight()`, behind the thing to see first. Call it before the ink on top of it.
+- At most one `BLUE` accent: one arrow, with its label.
+- Real data, not icons: file names, commands, output and numbers from the practice repo. No logos.
+- End with `signature()`. Keep the bottom right corner free for it.
+- The alt text says what the picture shows, in one sentence.
+- Open every picture. Check for cut-off text, overlaps and wrong data.
+
+Each lesson in SPEC.md names one diagram to draw.
 
 ## Links
 
@@ -100,14 +143,20 @@ Link only to public repos under https://github.com/marks-mentorships/. The dbt, 
 ## Tests
 
 ```bash
-uv run pytest -q tests        # solutions pass, scaffolds fail; 5 to 7 minutes; needs Docker, act and the image
-uv run cicd-learn lint        # curriculum and files agree
+uv run pytest -q -rs tests                # solutions pass, scaffolds fail; 5 to 10 minutes
+uv run pytest -q -rs tests -k <item id>   # one exercise
+uv run cicd-learn lint                    # curriculum and files agree
 ```
 
-To check one exercise, copy its solution over it, run `uv run cicd-learn --go <id>`, press `v`, and restore the file from `originals/`.
+The tests work in a temporary copy, so they never change your files or `progress.txt`. Do not copy a solution into `exercises/` to try it.
+
+The 3 exercises of Stage 6 need act, Docker and the image `cicd-runner:1` (see the README). Without them the tests skip these exercises and say why. Look for `SKIPPED` before you call Stage 6 tested. CI skips them too.
 
 ## Rules for agents working in parallel
 
 - Touch only your own stage's files: `lessons/stageN/`, `exercises/stageN/`, `originals/stageN/`, `solutions/stageN/`, `hints/stageN/`, `quiz/stageN.yaml` and its images.
 - Do not edit `curriculum.yaml`, `cli/`, `verifier/`, `fixtures/` or `tests/`. If something there is wrong, say so in your report.
 - Do not commit or push unless your task says so.
+- Run only one act command at a time on a computer. act names its containers after the workflow and the job, so two runs can remove each other's container. This covers the Stage 6 tests, the full test run and `act` in a lab folder.
+- `cicd-lab <id>` deletes and rebuilds `playground/<id>/`. Build only the ids of your own stage.
+- Do not run tools inside `fixtures/stays/`. Build a lab folder and run them there.

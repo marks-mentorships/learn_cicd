@@ -1,6 +1,6 @@
 # learn_cicd: design
 
-**Builders: this file contains the scaffolds, solutions, hints, verifier and fixtures. Unpack it once, before anybody starts on a stage. See "How to unpack this file" near the end.**
+**Builders: the code blocks in this file are already unpacked into the repo. The files in the repo are now the source. Do not run the unpack script again: it would overwrite later work.**
 
 The design record of the course "Learn CI/CD for data projects" (`cicd-learn`). Builders write the lessons, quizzes and drawings from it. `curriculum.yaml` holds the same items and the checks in machine form. When the two disagree, `curriculum.yaml` wins, and this file gets corrected.
 
@@ -4691,6 +4691,8 @@ Write one or two questions per topic (8 to 12 in all).
 
 ## How to unpack this file
 
+This was done on 2026-12-22. It is kept as a record: do not run it again.
+
 Save this script outside the repo and run it with the repo root as its argument. It writes every `file:` block, and it makes `exercises/` from `originals/`.
 
 ```python
@@ -4722,8 +4724,6 @@ The rest of the skeleton (`build_lessons.py`, `tests/test_engine_smoke.py`, `GLO
 
 ## Appendix: files
 
-The engine tag `v0.1.0` in `pyproject.toml` did not exist yet when this was written. Check it.
-
 file: `pyproject.toml`
 
 ~~~~toml
@@ -4738,7 +4738,7 @@ description = "Learn CI/CD for data projects: an interactive terminal course."
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "learn-engine @ git+https://github.com/marks-mentorships/learn_engine@v0.1.0",
+    "learn-engine @ git+https://github.com/marks-mentorships/learn_engine@v0.1.1",
     "actionlint-py==1.7.12.25",
     "dbt-core==1.12.8",
     "dbt-duckdb==1.12.0",
@@ -4856,6 +4856,8 @@ IDENTITY = {
     "GIT_COMMITTER_NAME": "An", "GIT_COMMITTER_EMAIL": "an@example.com",
     "GIT_AUTHOR_DATE": "2026-01-05T10:00:00+0000", "GIT_COMMITTER_DATE": "2026-01-05T10:00:00+0000",
     "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0", "GIT_EDITOR": "true",
+    # a commit starts maintenance in the background, and its lock file can vanish while the repo is being copied
+    "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "maintenance.auto", "GIT_CONFIG_VALUE_0": "false",
 }
 
 

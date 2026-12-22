@@ -1,0 +1,5 @@
+-P ubuntu-latest=cicd-runner:1
+--pull=false
+--network none
+--local-repository astral-sh/setup-uv@v10.4.2=.act/setup-uv
+--rm
