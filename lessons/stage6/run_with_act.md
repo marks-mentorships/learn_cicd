@@ -278,6 +278,8 @@ act is a copy of GitHub Actions, not the real thing.
 - It does not hold a job for an environment's approval.
 - `ubuntu-latest` here is the course's small image. GitHub's runner image has many more tools.
 
+Checked in GitHub's documentation in December 2026: branch protection, environment approvals and the tools on GitHub's runners.
+
 A green run in act is a good sign. The run on GitHub is the one that counts.
 
 ## How to work on the exercises
@@ -291,7 +293,7 @@ A green run in act is a good sign. The run on GitHub is the one that counts.
 
 - **Docker is not running.** act cannot start a container. Start Docker Desktop.
 - **The image is not built.** Run the `docker build` command above.
-- **You forgot `--trust-project-actrc`.** act then ignores two lines of `.actrc`: the containers get a network, and act tries to download the real `setup-uv`.
+- **You forgot `--trust-project-actrc`.** act then ignores two lines of `.actrc`: `--network none` and the local `setup-uv` stand-in.
 - **You edited the file in `playground/`.** The next `cicd-lab` deletes it. Edit in `exercises/`.
 - **You ran two act commands at once.** Containers are named after the workflow and the job, so the runs can get in each other's way. Run one at a time.
 - **You expect a file from another job.** Use an output or an artifact.

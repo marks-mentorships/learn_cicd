@@ -240,6 +240,7 @@ jobs:
 <li>It does not hold a job for an environment&rsquo;s approval.</li>
 <li><code>ubuntu-latest</code> here is the course&rsquo;s small image. GitHub&rsquo;s runner image has many more tools.</li>
 </ul>
+<p>Checked in GitHub&rsquo;s documentation in December 2026: branch protection, environment approvals and the tools on GitHub&rsquo;s runners.</p>
 <p>A green run in act is a good sign. The run on GitHub is the one that counts.</p>
 <h2>How to work on the exercises</h2>
 <ol>
@@ -252,7 +253,7 @@ jobs:
 <ul>
 <li><strong>Docker is not running.</strong> act cannot start a container. Start Docker Desktop.</li>
 <li><strong>The image is not built.</strong> Run the <code>docker build</code> command above.</li>
-<li><strong>You forgot <code>--trust-project-actrc</code>.</strong> act then ignores two lines of <code>.actrc</code>: the containers get a network, and act tries to download the real <code>setup-uv</code>.</li>
+<li><strong>You forgot <code>--trust-project-actrc</code>.</strong> act then ignores two lines of <code>.actrc</code>: <code>--network none</code> and the local <code>setup-uv</code> stand-in.</li>
 <li><strong>You edited the file in <code>playground/</code>.</strong> The next <code>cicd-lab</code> deletes it. Edit in <code>exercises/</code>.</li>
 <li><strong>You ran two act commands at once.</strong> Containers are named after the workflow and the job, so the runs can get in each other&rsquo;s way. Run one at a time.</li>
 <li><strong>You expect a file from another job.</strong> Use an output or an artifact.</li>
