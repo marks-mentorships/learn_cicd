@@ -44,6 +44,7 @@ A test that needs settings takes them under `arguments:`. A test without setting
 In this lab booking 44 points to listing 99, which does not exist. No test looks for it yet:
 
 ```bash
+cd ~/learn_cicd
 uv run cicd-lab data_tests --variant orphan_booking
 cd playground/data_tests/warehouse
 dbt build
@@ -152,6 +153,7 @@ Two details of the workflow:
 Listing 7 gets the city `Sapa Town`, which is not in the accepted list. Build the lab with that mistake:
 
 ```bash
+cd ~/learn_cicd
 uv run cicd-lab dbt_job --variant bad_city
 cd playground/dbt_job/warehouse
 dbt build --target ci
@@ -179,6 +181,7 @@ Done. PASS=12 WARN=0 ERROR=1 SKIP=8 NO-OP=0 REUSED=0 TOTAL=21
 With good data, and a schema for pull request 12:
 
 ```bash
+cd ~/learn_cicd
 uv run cicd-lab dbt_job
 cd playground/dbt_job/warehouse
 DBT_SCHEMA=pr_12 dbt build --target ci
@@ -190,8 +193,6 @@ DBT_SCHEMA=pr_12 dbt build --target ci
 ...
 Done. PASS=21 WARN=0 ERROR=0 SKIP=0 NO-OP=0 REUSED=0 TOTAL=21
 ```
-
-Run the `uv run` lines from the course folder, `~/learn_cicd`.
 
 ## Common mistakes
 

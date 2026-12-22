@@ -36,7 +36,8 @@ cp target/manifest.json ../prod-state/
 <p>In this course <code>ci</code> and <code>prod</code> are two schemas in one DuckDB file, because the CI connection must be able to read the deferred tables. In a cloud warehouse they are two schemas or databases in one account.</p>
 <h2>Worked example</h2>
 <p>Build a lab. It has a changed <code>city_revenue</code> model in <code>change/</code>, with one new column, <code>paid_nights</code>.</p>
-<pre><code class="language-bash">uv run cicd-lab slim_commands
+<pre><code class="language-bash">cd ~/learn_cicd
+uv run cicd-lab slim_commands
 cd playground/slim_commands/warehouse
 </code></pre>
 <p>If your shell says <code>dbt: command not found</code>, run <code>source ~/learn_cicd/.venv/bin/activate</code>. Build production, save the state, then make the change:</p>

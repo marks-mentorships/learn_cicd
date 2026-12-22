@@ -64,7 +64,8 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <h2>Test where the problem is still visible</h2>
 <p><code>fct_bookings</code> uses an <code>inner join</code> to add the listing to each booking. A booking whose listing does not exist drops out of that join. A test on <code>fct_bookings</code> never sees it.</p>
 <p>In this lab booking 44 points to listing 99, which does not exist. No test looks for it yet:</p>
-<pre><code class="language-bash">uv run cicd-lab data_tests --variant orphan_booking
+<pre><code class="language-bash">cd ~/learn_cicd
+uv run cicd-lab data_tests --variant orphan_booking
 cd playground/data_tests/warehouse
 dbt build
 </code></pre>
@@ -169,7 +170,8 @@ dbt build
 </ul>
 <h2>Worked example</h2>
 <p>Listing 7 gets the city <code>Sapa Town</code>, which is not in the accepted list. Build the lab with that mistake:</p>
-<pre><code class="language-bash">uv run cicd-lab dbt_job --variant bad_city
+<pre><code class="language-bash">cd ~/learn_cicd
+uv run cicd-lab dbt_job --variant bad_city
 cd playground/dbt_job/warehouse
 dbt build --target ci
 echo $?
@@ -189,7 +191,8 @@ Done. PASS=12 WARN=0 ERROR=1 SKIP=8 NO-OP=0 REUSED=0 TOTAL=21
 1
 </code></pre>
 <p>With good data, and a schema for pull request 12:</p>
-<pre><code class="language-bash">uv run cicd-lab dbt_job
+<pre><code class="language-bash">cd ~/learn_cicd
+uv run cicd-lab dbt_job
 cd playground/dbt_job/warehouse
 DBT_SCHEMA=pr_12 dbt build --target ci
 </code></pre>
@@ -198,7 +201,6 @@ DBT_SCHEMA=pr_12 dbt build --target ci
 ...
 Done. PASS=21 WARN=0 ERROR=0 SKIP=0 NO-OP=0 REUSED=0 TOTAL=21
 </code></pre>
-<p>Run the <code>uv run</code> lines from the course folder, <code>~/learn_cicd</code>.</p>
 <h2>Common mistakes</h2>
 <ul>
 <li><strong>Testing only the final table.</strong> A join can drop the bad row before the test sees it.</li>

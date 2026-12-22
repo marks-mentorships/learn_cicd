@@ -41,6 +41,7 @@ In this course `ci` and `prod` are two schemas in one DuckDB file, because the C
 Build a lab. It has a changed `city_revenue` model in `change/`, with one new column, `paid_nights`.
 
 ```bash
+cd ~/learn_cicd
 uv run cicd-lab slim_commands
 cd playground/slim_commands/warehouse
 ```

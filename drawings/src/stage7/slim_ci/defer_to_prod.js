@@ -12,7 +12,7 @@ line(60,640,1940,640,{stroke:GREY});
 text('ci schema: built by the pull request',60,730,46,'start');
 highlight(1325,845,450,160);
 node(1340,860,'city_revenue');
-text('the only model that changed',1550,1060,40);
+text('the only model that changed',1550,820,40);
 arrow([[1330,900],[1100,760],[950,450]],{stroke:BLUE,strokeLineDash:[18,14]});
 text('--defer: ref reads prod.fct_bookings',990,860,42,'end',BLUE);
 text('nothing else is built in ci',60,940,40,'start',GREY);
