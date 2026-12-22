@@ -1,5 +1,7 @@
 # learn_cicd: design
 
+**Builders: this file contains the scaffolds, solutions, hints, verifier and fixtures. Unpack it once, before anybody starts on a stage. See "How to unpack this file" near the end.**
+
 The design record of the course "Learn CI/CD for data projects" (`cicd-learn`). Builders write the lessons, quizzes and drawings from it. `curriculum.yaml` holds the same items and the checks in machine form. When the two disagree, `curriculum.yaml` wins, and this file gets corrected.
 
 **Who it is for.** Students and early-career people who aim at data analyst, analytics engineer or data engineer jobs. They know the terminal, git and GitHub, SQL, Python and Docker at beginner level. dbt is explained as far as this course needs it.
@@ -23,12 +25,13 @@ The design record of the course "Learn CI/CD for data projects" (`cicd-learn`). 
 
 ## What was tested, and how
 
-Every scaffold, solution, fixture and verifier file in this document was run on 2026-12-22 on macOS (Apple M4 Pro, Python 3.12, Docker 29):
+Every scaffold, solution, fixture and verifier file in this document was run on 2026-12-22 on macOS (Apple M4 Pro, Docker 29):
 
-- With the real engine (`learn_engine` at 69d6df5) and its smoke test: all 37 untouched scaffolds fail and all 37 solutions pass, the act exercises included. The whole walk took 5 to 7 minutes. The files were unpacked from this document first.
-- Six workflow solutions, twelve cases with good and broken repos, gave the same job results in the offline runner and in act.
+- On Python 3.12, with the real engine (`learn_engine` at 69d6df5) and its smoke test: all 37 untouched scaffolds fail and all 37 solutions pass, the act exercises included. The whole walk took 5 to 7 minutes. The files were unpacked from this document first.
+- The same 37 pairs ran again on Python 3.14 (what `uv sync` picked on that computer), with uv offline and the proxy variables pointing nowhere: same results. So no check needs the network once the packages are in uv's cache.
+- Five workflow solutions, twelve cases with good and broken repos, gave the same job results in the offline runner and in act.
 - Every "Try it" command in the scaffolds runs from the course root.
-- The course's dependencies install and `dbt --version` runs on Python 3.12, 3.13 and 3.14.
+- On Python 3.13 only the install and `dbt --version` were tried.
 
 Not tested: WSL, an amd64 runner image, anything on github.com. Rules about GitHub itself (skipped checks, forks, plans, permissions, default shells) were read in GitHub's documentation on the same day, not tried.
 
@@ -56,7 +59,7 @@ Read from PyPI, Docker Hub and the tags of each repo on 2026-12-22, then install
 
 | Tool | Version | Notes |
 | --- | --- | --- |
-| Python | 3.12 or newer | 3.12, 3.13 and 3.14 work |
+| Python | 3.12 or newer | walked on 3.12 and 3.14 |
 | ruff | 0.17.8 | |
 | sqlfluff | 4.6.1 | jinja templater; `sqlfluff-templater-dbt` is not needed |
 | pytest | 9.2.0 | |
@@ -140,7 +143,7 @@ Rules without `variant:` share one repo, in order, so a later rule can look at w
 
 `fixtures/bin/gh` stands in for the GitHub CLI in two exercises (`slim_job`, `release_workflow`). It refuses to work without `GH_TOKEN`, like the real one in a workflow.
 
-**act.** The practice repo has an `.actrc` with the image, `--pull=false`, `--network none` and a local stand-in for setup-uv. act 0.2.99 ignores the last two in a project file unless it gets `--trust-project-actrc`, so every act command in the course has that flag. Without it, act downloads the real setup-uv and fails, because the image has no Node.
+**act.** The practice repo has an `.actrc` with the image, `--pull=false`, `--rm`, `--network none` and a local stand-in for setup-uv. act 0.2.99 ignores the network and stand-in lines in a project file unless it gets `--trust-project-actrc`, so every act command in the course has that flag. `--rm` removes the containers of failed runs; act keeps them otherwise. Without the trust flag, act downloads the real setup-uv and fails, because the image has no Node.
 
 ## Rules for the content
 
@@ -4350,10 +4353,11 @@ and delete the `ln` line at the top.
 1. `needs` plus `if`: after the checks, on main only
 2. `environment: production`: its own secrets, and an approval step. On Free, Pro and Team plans required reviewers work in public repos only
 3. `concurrency: { group: deploy, cancel-in-progress: false }`: one deploy at a time. A newer waiting run replaces an older waiting one
-4. Upload the manifest and the database as `prod-state`: this is what the slim job in Stage 7 downloads
-5. The gate job `ci-ok`: `if: always()`, then check every `needs.<job>.result`
-6. The whole path once more: hook, pull request, checks, gate, merge, deploy, smoke test, release
-7. What to learn next
+4. In this course `site/` stands in for production, and it disappears with the runner. In a real job `DEPLOY_DIR` points at storage that outlives the runner, or the deploy writes to the production schema of a warehouse
+5. Upload the manifest and the database as `prod-state`: this is what the slim job in Stage 7 downloads
+6. The gate job `ci-ok`: `if: always()`, then check every `needs.<job>.result`
+7. The whole path once more: hook, pull request, checks, gate, merge, deploy, smoke test, release
+8. What to learn next
 
 **Diagram.** The complete pipeline on one line, from `git commit` to `current -> 1.4.0`, with the file that controls each part written below it.
 
@@ -5709,6 +5713,7 @@ file: `fixtures/stays/.actrc`
 --pull=false
 --network none
 --local-repository astral-sh/setup-uv@v10.4.2=.act/setup-uv
+--rm
 ~~~~
 
 file: `fixtures/stays/.gitignore`
