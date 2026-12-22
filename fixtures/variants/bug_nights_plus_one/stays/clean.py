@@ -21,7 +21,7 @@ def parse_price(raw: str) -> float:
 
 def count_nights(check_in: date, check_out: date) -> int:
     """Count the nights between two dates. Check-out must be later."""
-    nights = (check_out - check_in).days + 1
+    nights = (check_out - check_in).days
     if nights < 1:
         raise ValueError("check_out must be after check_in")
-    return nights
+    return nights + 1

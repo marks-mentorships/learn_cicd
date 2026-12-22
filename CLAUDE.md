@@ -60,6 +60,7 @@ The rule types and their fields are listed at the top of `verifier/repo.py`.
 - Match exit codes and stable words in a tool's output, not whole lines. If you match output, run the tool and copy it.
 - Rules without `variant:` share one repo, in order. `variant:`, `workflow` and `act` rules get a fresh one.
 - The offline runner knows only what the course uses (see the top of `verifier/workflow.py`). If you add an action or an expression, teach it to the runner and compare the result with act.
+- The offline runner hides `uv` until setup-uv ran, and hides ruff, pytest, dbt and the like outside `uv run`. Start a script that needs them with `uv run bash <script>`.
 - YAML reads the key `on` as `true`. `load_workflow` puts it back. Do not parse a workflow another way.
 - No rule may call GitHub, a cloud service or any other network address. `fixtures/bin/gh` stands in for `gh`.
 

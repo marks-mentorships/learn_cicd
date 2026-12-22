@@ -9,7 +9,7 @@ case "$1 $2" in
     while [ $# -gt 0 ]; do case "$1" in -D|--dir) dir=$2; shift ;; esac; shift; done
     work=$(mktemp -d)
     cp -R "$COURSE_FIXTURES/stays" "$work/stays"
-    (cd "$work/stays/warehouse" && dbt build --target prod --quiet)
+    (cd "$work/stays/warehouse" && uv run --locked dbt build --target prod --quiet)
     mkdir -p "$dir"
     cp "$work/stays/warehouse/target/manifest.json" "$work/stays/warehouse/stays.duckdb" "$dir/"
     rm -rf "$work" ;;

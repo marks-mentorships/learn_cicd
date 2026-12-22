@@ -135,7 +135,7 @@ Rules without `variant:` share one repo, in order, so a later rule can look at w
 **The offline runner** (`verifier/workflow.py`) starts each job in its own empty folder. It runs `run:` steps in bash with GitHub's flags (`bash -e`, or with `-o pipefail` when the step says `shell: bash`). It knows `needs`, `if`, `matrix`, `env`, outputs, and the actions in the table above. Everything else gives the message "this exercise cannot check that". Limits:
 
 - `matrix.include`, `matrix.exclude`, services, containers and reusable workflows are not supported.
-- setup-uv, setup-python and cache do nothing. Every matrix run therefore uses the learner's own Python. The `step` rule checks that the version reaches setup-uv.
+- setup-uv, setup-python and cache do nothing, but `uv` is hidden until setup-uv ran, and ruff, pytest, sqlfluff, dbt, pre-commit and actionlint are found only through `uv run`. Every matrix run therefore uses the learner's own Python. The `step` rule checks that the version reaches setup-uv.
 - `hashFiles` returns a fixed value.
 - Its `uv sync` uses one shared environment in `playground/.cache/`.
 
@@ -461,7 +461,7 @@ def add_booking(booking_id: int, bookings: list[int] | None = None) -> list[int]
 - ruff check: `ruff check stays/revenue.py` exits 0
 - ruff format: `ruff format --check stays/revenue.py` exits 0
 - tests still pass: `pytest -q tests/test_revenue.py` exits 0
-- no noqa: the file (comments removed) does not match `#\s*noqa`
+- nothing silenced: no `noqa`, `ruff:`, `flake8:`, `fmt:` or `yapf:` comment anywhere in the file
 
 **The untouched scaffold fails because:** `ruff check` reports 8 problems: E401, E711, E722, F401 (twice), F841, I001 and UP045.
 
@@ -606,6 +606,8 @@ pythonpath = ["."]
 - only these families: `tool.ruff.lint.select` matches the regex `^\[('(E|F|I|B|UP)'(, )?){5}\]$`
 - long lines in tests: `ruff check tests` on a fresh repo with `long_test` exits 0
 - nothing else ignored: `tool.ruff.lint.per-file-ignores` matches the regex `^\{'[^']*tests[^']*': \['E501'\]\}$`
+- no rule switched off: `tool.ruff.lint.ignore` is absent
+- no extra family: `tool.ruff.lint.extend-select` is absent
 
 **The untouched scaffold fails because:** There is no `[tool.ruff]` table, so the first rule finds nothing.
 
@@ -800,7 +802,7 @@ group by 1
 **Passes when all of these hold.**
 
 - sqlfluff lint: `sqlfluff lint warehouse/models/marts/monthly_revenue.sql` exits 0
-- nothing silenced: the file (comments removed) does not match `noqa`
+- nothing silenced: no `noqa` or `sqlfluff:` comment anywhere in the file
 - model builds: `cd warehouse && dbt build --target prod --quiet --select +monthly_revenue` exits 0
 - same rows: `select strftime(revenue_month, '%Y-%m'), paid_bookings, revenue from prod.monthly_revenue order by 1` on `warehouse/stays.duckdb` returns `[['2020-01', 108, '9586.00'], ['2020-02', 87, '8547.00'], ['2020-03', 88, '8295.00']]`
 
@@ -1866,6 +1868,7 @@ jobs:
 
 - actionlint: actionlint prints nothing and exits 0
 - starts on a pull request: event `pull_request`, branch `main`: the workflow starts
+- starts on a pull request into any branch: event `pull_request`, branch `release`: the workflow starts
 - starts on a push to main: event `push`, branch `main`: the workflow starts
 - stays quiet on other pushes: event `push`, branch `fix-typo`: the workflow does not start
 - clean repo is green: offline run, event `push`: `check` success; log of `check` matches `2 passed`
@@ -2007,6 +2010,7 @@ jobs:
 - another base branch does not: event `pull_request`, branch `release`, files `['warehouse/dbt_project.yml']`: the workflow does not start
 - a push does not: event `push`, branch `main`, files `['warehouse/dbt_project.yml']`: the workflow does not start
 - daily at 02:00 UTC: `on.schedule.0.cron` matches the regex `^0?0 0?2 \* \* \*$`
+- time is in UTC: `on.schedule.0.timezone` is absent or UTC
 - manual run: event `workflow_dispatch`: the workflow starts
 
 **The untouched scaffold fails because:** A bare `pull_request:` starts for every file and every base branch.
@@ -2417,6 +2421,7 @@ jobs:
 - all green: offline run, event `pull_request`: `lint` success, `test` success, `warehouse` success; log of `lint` matches `already formatted`; log of `test` matches `2 passed`; log of `warehouse` matches `Completed successfully`
 - lint problem: test still runs, warehouse waits: offline run, event `pull_request` on a fresh repo with `bad_python`: `lint` failure, `test` success, `warehouse` skipped
 - broken test: lint still runs, warehouse waits: offline run, event `pull_request` on a fresh repo with `bad_test`: `lint` success, `test` failure, `warehouse` skipped
+- the old job is gone: `jobs.everything` is absent
 
 **The untouched scaffold fails because:** The jobs lint, test and warehouse do not exist.
 
@@ -2739,7 +2744,8 @@ jobs:
 **Passes when all of these hold.**
 
 - actionlint: actionlint prints nothing and exits 0
-- token is gone: the file (comments removed) does not match `stays_live`
+- token is gone: `stays_live` is nowhere in the file, comments included
+- one step has the secret: `secrets.BOOKING_API_TOKEN` appears once (comments removed)
 - not for the whole workflow: `env.BOOKING_API_TOKEN` is absent
 - not for the whole job: `jobs.api.env.BOOKING_API_TOKEN` is absent
 - secret on the step: job `api` has a step for `check_api` whose `env.BOOKING_API_TOKEN` matches `^\$\{\{\s*secrets\.BOOKING_API_TOKEN\s*\}\}$`
@@ -3097,7 +3103,7 @@ act push --trust-project-actrc -W .github/workflows/api.yml -j api -s BOOKING_AP
 
 **Passes when all of these hold.**
 
-- only the name of the secret: the file (comments removed) does not match `act .*BOOKING_API_TOKEN=`
+- only the name of the secret: the file (comments removed) does not match `(-s|--secret)[ =]*["']?BOOKING_API_TOKEN=`
 - only api.yml: the file (comments removed) matches `(-W|--workflows)[ =]\S*api\.yml`
 - act runs the job: `bash run_act.sh` exits 0, output matches `token found, 18 characters` (needs Docker and act)
 - only that job runs: `bash run_act.sh` exits 0, output matches `\A(?!(?s:.*)slow job ran)` (needs Docker and act)
@@ -3203,6 +3209,7 @@ jobs:
 - count declares the output: `jobs.count.outputs.rows` matches the regex `steps\.[\w-]+\.outputs\.rows`
 - publish waits for count: `jobs.publish.needs` is one of `['count', ['count']]`
 - publish prints the number: `act push` ends in success, log matches `\| 400 bookings`
+- the number is counted, not typed: the same on a fresh repo with `duplicate_booking`, log matches `\| 401 bookings`
 
 **The untouched scaffold fails because:** `rows.txt` does not exist in the second container, so the line has no number.
 
@@ -3345,6 +3352,7 @@ stays:
 - tables are in ci and pr_12: `select distinct table_schema from information_schema.tables order by 1` on `warehouse/stays.duckdb` returns `[['ci'], ['pr_12']]`
 - the database file can be moved: `cd warehouse && STAYS_DB=other.duckdb dbt build --target ci --quiet && test -f other.duckdb` exits 0
 - dev is still the default: `stays.target` equals `dev`
+- four threads: `stays.outputs.ci.threads` equals `4`
 
 **The untouched scaffold fails because:** dbt stops: the profile has no target named ci.
 
@@ -3659,6 +3667,7 @@ dbt build --target ci --select state:modified+ --defer --state ../prod-state
 - ci holds only the changed model: `select table_name from information_schema.tables where table_schema = 'ci'` on `warehouse/stays.duckdb` returns `[['city_revenue']]`
 - ci has the new column: `select count(paid_nights) from ci.city_revenue` on `warehouse/stays.duckdb` returns `[[4]]`
 - prod is unchanged: `select count(*) from information_schema.columns where table_schema = 'prod' and column_name = 'paid_nights'` on `warehouse/stays.duckdb` returns `[[0]]`
+- dbt picks the changed models: the file (comments removed) matches `state:modified[\w.]*\+`
 
 **The untouched scaffold fails because:** The full build runs all 21 nodes, and no manifest is saved.
 
@@ -3776,6 +3785,7 @@ jobs:
 - permissions: `permissions` equals `{'contents': 'read', 'actions': 'read'}`
 - only the changed model is built: offline run, event `pull_request`: `warehouse` success; log of `warehouse` matches `(?s)ci\.city_revenue.*Done\. PASS=3 WARN=0 ERROR=0`; log of `warehouse` does not match `(ci|dev|prod)\.fct_bookings`; `fixtures/bin/gh` stands in for gh
 - a broken change is red: offline run, event `pull_request` on a fresh repo with `break_mart`: `warehouse` failure; log of `warehouse` matches `in test unique_city_revenue_city`; `fixtures/bin/gh` stands in for gh
+- dbt picks the changed models: the file (comments removed) matches `state:modified[\w.]*\+`
 
 **The untouched scaffold fails because:** There are no permissions, and dbt never runs.
 
@@ -4631,6 +4641,7 @@ jobs:
 
 - actionlint: actionlint prints nothing and exits 0
 - pull requests into main: event `pull_request`, branch `main`, files `['README.md']`: the workflow starts
+- no pull requests into other branches: event `pull_request`, branch `release`: the workflow does not start
 - pushes to main: event `push`, branch `main`, files `['README.md']`: the workflow starts
 - no pushes to other branches: event `push`, branch `try-something`: the workflow does not start
 - read-only: `permissions` equals `{'contents': 'read'}`

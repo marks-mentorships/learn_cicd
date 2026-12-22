@@ -80,9 +80,9 @@ stages:
         name: tests still pass
         cmd: pytest -q tests/test_revenue.py
         message: The behaviour changed.
-      - type: text
-        name: no noqa
-        lacks: '#\s*noqa'
+      - type: command
+        name: nothing silenced
+        cmd: '! grep -nE "# *(noqa|(ruff|flake8|fmt|yapf): *[a-z])" stays/revenue.py'
         message: Fix the cause instead of silencing it.
   - id: ruff_config
     title: Choose the ruff rules
@@ -140,6 +140,14 @@ stages:
         name: nothing else ignored
         path: [tool, ruff, lint, per-file-ignores]
         matches: '^\{''[^'']*tests[^'']*'': \[''E501''\]\}$'
+      - type: data
+        name: no rule switched off
+        path: [tool, ruff, lint, ignore]
+        absent: true
+      - type: data
+        name: no extra family
+        path: [tool, ruff, lint, extend-select]
+        absent: true
   - id: lint_sql
     title: 'SQLFluff: lint SQL that has Jinja in it'
     type: lesson
@@ -195,9 +203,9 @@ stages:
         name: sqlfluff lint
         cmd: sqlfluff lint warehouse/models/marts/monthly_revenue.sql
         message: sqlfluff still reports problems.
-      - type: text
+      - type: command
         name: nothing silenced
-        lacks: noqa
+        cmd: '! grep -nEi "(--|/\*|#) *(noqa|sqlfluff:)" warehouse/models/marts/monthly_revenue.sql'
         message: Fix the cause instead of silencing it.
       - type: command
         name: model builds
@@ -517,6 +525,11 @@ stages:
         branch: main
         expect: true
       - type: triggers
+        name: starts on a pull request into any branch
+        event: pull_request
+        branch: release
+        expect: true
+      - type: triggers
         name: starts on a push to main
         event: push
         branch: main
@@ -608,6 +621,11 @@ stages:
         name: daily at 02:00 UTC
         path: ['on', schedule, 0, cron]
         matches: ^0?0 0?2 \* \* \*$
+      - type: data
+        name: time is in UTC
+        path: ['on', schedule, 0, timezone]
+        one_of: [null, UTC, Etc/UTC]
+        message: The cron line is in UTC, so leave out timezone.
       - type: triggers
         name: manual run
         event: workflow_dispatch
@@ -719,6 +737,10 @@ stages:
         event: pull_request
         variant: bad_test
         expect: {lint: success, test: failure, warehouse: skipped}
+      - type: data
+        name: the old job is gone
+        path: [jobs, everything]
+        absent: true
   - id: python_matrix
     title: Test on several Python versions
     type: exercise
@@ -807,9 +829,14 @@ stages:
       rules:
       - type: actionlint
         name: actionlint
-      - type: text
+      - type: command
         name: token is gone
-        lacks: stays_live
+        cmd: '! grep -n stays_live .github/workflows/api.yml'
+        message: Delete the token. A comment is still in the file.
+      - type: text
+        name: one step has the secret
+        lacks: (?s)secrets\.BOOKING_API_TOKEN.*secrets\.BOOKING_API_TOKEN
+        message: Only the step that calls scripts/check_api.py may see the token.
       - type: data
         name: not for the whole workflow
         path: [env, BOOKING_API_TOKEN]
@@ -914,7 +941,7 @@ stages:
       rules:
       - type: text
         name: only the name of the secret
-        lacks: act .*BOOKING_API_TOKEN=
+        lacks: (-s|--secret)[ =]*["']?BOOKING_API_TOKEN=
         message: Write -s BOOKING_API_TOKEN without a value.
       - type: text
         name: only api.yml
@@ -954,6 +981,11 @@ stages:
       - type: act
         name: publish prints the number
         log: \| 400 bookings
+      - type: act
+        name: the number is counted, not typed
+        variant: duplicate_booking
+        log: \| 401 bookings
+        message: With 401 rows in the file, publish must print 401.
     quiz: quiz/stage6.yaml
 - id: stage_7_dbt_ci
   title: Stage 7 — dbt in CI
@@ -991,6 +1023,10 @@ stages:
         name: dev is still the default
         path: [stays, target]
         equals: dev
+      - type: data
+        name: four threads
+        path: [stays, outputs, ci, threads]
+        equals: 4
   - id: data_tests
     title: Tests that guard the data
     type: exercise
@@ -1093,6 +1129,10 @@ stages:
         db: warehouse/stays.duckdb
         sql: select count(*) from information_schema.columns where table_schema = 'prod' and column_name = 'paid_nights'
         expected: [[0]]
+      - type: text
+        name: dbt picks the changed models
+        has: state:modified[\w.]*\+
+        message: Select the changed models and everything after them, not a model by name.
   - id: slim_job
     title: Slim CI in a workflow
     type: exercise
@@ -1125,6 +1165,10 @@ stages:
         variant: break_mart
         expect: {warehouse: failure}
         log: {warehouse: in test unique_city_revenue_city}
+      - type: text
+        name: dbt picks the changed models
+        has: state:modified[\w.]*\+
+        message: Select the changed models and everything after them, not a model by name.
     quiz: quiz/stage7.yaml
 - id: stage_8_release
   title: Stage 8 — Branch rules and releases
@@ -1389,6 +1433,11 @@ stages:
         branch: main
         files: [README.md]
         expect: true
+      - type: triggers
+        name: no pull requests into other branches
+        event: pull_request
+        branch: release
+        expect: false
       - type: triggers
         name: pushes to main
         event: push

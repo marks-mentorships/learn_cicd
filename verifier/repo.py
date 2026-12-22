@@ -13,7 +13,7 @@ Rules without `variant:` share one repo, so a later rule can look at what an ear
 
 Rule types:
   data        Read a YAML, TOML or INI file (`file`, default the target) at `path` (list of keys; a map such as
-              {id: ruff-check} picks the matching list entry) and apply one of equals, contains, matches, one_of, exists, absent.
+              {id: ruff-check} picks the first matching list entry that holds the rest of the path) and apply one of equals, contains, matches, one_of, exists, absent.
   step        In `job`, find a step by `uses` (action name) or `run` (regex) and check `with`, `env`, `if` (regexes)
               and `after` (regex of a run command, or an action name, that must come earlier).
   text        The learner's file must match `has` and must not match `lacks` (regexes, comments removed).
@@ -122,14 +122,14 @@ class Context:
 
 def _check_data(ctx, rule):
     file = rule.get("file", ctx.target)
-    value = read_data(ctx.repo() / file)
+    values = [read_data(ctx.repo() / file)]
     for key in rule["path"]:
-        if isinstance(key, dict):  # {type: deletion} picks the list entry that has these values
-            value = next((v for v in value or [] if isinstance(v, dict) and key.items() <= v.items()), None)
-        elif isinstance(value, dict):
-            value = value.get(key)
+        if isinstance(key, dict):  # {type: deletion} picks every list entry that has these values
+            values = [v for value in values for v in value or [] if isinstance(v, dict) and key.items() <= v.items()]
         else:
-            value = value[key] if isinstance(value, list) and isinstance(key, int) and key < len(value) else None
+            values = [v[key] for v in values if (isinstance(v, dict) and key in v)
+                      or (isinstance(v, list) and isinstance(key, int) and key < len(v))]
+    value = next((v for v in values if v is not None), None)
     where = ".".join("/".join(map(str, k.values())) if isinstance(k, dict) else str(k) for k in rule["path"])
     if "equals" in rule:
         ok, want = value == rule["equals"], f"should be {rule['equals']!r}"

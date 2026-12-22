@@ -4,7 +4,8 @@ A small stand-in for a runner. It is enough for the workflows in this course:
   - each job starts in its own empty folder; `actions/checkout` copies the repo into it
   - `run:` steps run in bash with the same flags GitHub uses
   - upload-artifact and download-artifact copy files between jobs
-  - setup-uv, setup-python and cache do nothing (the tools are already here)
+  - setup-uv, setup-python and cache do nothing (the tools are already here), but `uv` is hidden until setup-uv ran,
+    and ruff, pytest, dbt and the like are found only through `uv run`, as on GitHub
   - `if:`, `needs:`, `strategy.matrix`, `env:`, `${{ }}`, $GITHUB_OUTPUT and $GITHUB_ENV work
 Any other action or expression raises Unsupported, so a check never passes by accident.
 """
@@ -21,6 +22,8 @@ from pathlib import Path
 import yaml
 
 STEP_TIMEOUT = 180  # seconds
+# not on a GitHub runner until the job installs them; the course environment has them on PATH
+HIDDEN_TOOLS = ("ruff", "pytest", "sqlfluff", "dbt", "pre-commit", "actionlint")
 NO_OP_ACTIONS = {"astral-sh/setup-uv", "actions/setup-python", "actions/cache"}
 
 
@@ -46,10 +49,11 @@ def load_workflow(path: Path) -> dict:
 # --- triggers ---------------------------------------------------------------
 
 def _glob(pattern: str) -> re.Pattern:
-    """GitHub filter pattern: `*` stops at a slash, `**` does not."""
+    """GitHub filter pattern: `*` stops at a slash, `**` does not. `?`, `+` and `[0-9]` work as in a regex."""
     out = ""
-    for part in re.split(r"(\*\*/|\*\*|\*|\?)", pattern):
-        out += {"**/": "(?:.*/)?", "**": ".*", "*": "[^/]*", "?": "[^/]"}.get(part, re.escape(part))
+    for part in re.split(r"(\*\*/|\*\*|\*|\?|\+|\[[^]]+\])", pattern):
+        same = part in ("?", "+") or part.startswith("[")  # these mean what they mean in a regex
+        out += part if same else {"**/": "(?:.*/)?", "**": ".*", "*": "[^/]*"}.get(part, re.escape(part))
     return re.compile(out + r"\Z")
 
 
@@ -235,6 +239,7 @@ class JobRun:
     failed_step: str = ""
     outputs: dict = field(default_factory=dict)
     uploads: list[str] = field(default_factory=list)
+    has_uv: bool = False
 
 
 def _combinations(job: dict) -> list[dict]:
@@ -275,6 +280,12 @@ def run_workflow(workflow: dict, repo: Path, *, event: str = "push", ref: str = 
     with tempfile.TemporaryDirectory() as tmp:
         artifacts = Path(tmp) / "artifacts"
         artifacts.mkdir()
+        for tool in ("uv", *HIDDEN_TOOLS):
+            stub = Path(tmp) / ("no-uv" if tool == "uv" else "no-tools") / tool
+            stub.parent.mkdir(exist_ok=True)
+            why = "add astral-sh/setup-uv before this step" if tool == "uv" else f"write `uv run {tool}`"
+            stub.write_text(f"#!/bin/sh\ncat >&2 <<'EOF'\n{tool}: command not found on the runner: {why}\nEOF\nexit 127\n")
+            stub.chmod(0o755)
         for job_id in _order(jobs):
             job, needs = jobs[job_id], _as_list(jobs[job_id].get("needs"))
             ctx = {"github": github, "secrets": {"GITHUB_TOKEN": "offline-token", **(secrets or {})},
@@ -355,7 +366,8 @@ def _run_step(workflow, job, step, ctx, repo, work, artifacts, files, base_env, 
     env = {**base_env, "CI": "true", "GITHUB_ACTIONS": "true", **github, "GITHUB_WORKSPACE": str(work),
            "RUNNER_TEMP": ctx["runner"]["temp"], **{k: str(v) for k, v in files.items()}, **ctx["env"]}
     extra = files["GITHUB_PATH"].read_text().split()
-    env["PATH"] = os.pathsep.join([*extra, env["PATH"]])
+    hidden = [str(artifacts.parent / d) for d in (["no-tools"] if run.has_uv else ["no-uv", "no-tools"])]
+    env["PATH"] = os.pathsep.join([*extra, *hidden, env["PATH"]])
     done = subprocess.run(["bash", *flags, str(script)], cwd=cwd, env=env, text=True, timeout=STEP_TIMEOUT,
                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     return done.returncode, done.stdout
@@ -368,6 +380,7 @@ def _run_action(step, ctx, repo, work, artifacts, run) -> tuple[int, str]:
         shutil.copytree(repo, work, dirs_exist_ok=True, symlinks=True)
         return 0, ""
     if name in NO_OP_ACTIONS:
+        run.has_uv = run.has_uv or name == "astral-sh/setup-uv"
         return 0, ""
     if name == "actions/upload-artifact":
         dest = artifacts / options.get("name", "artifact")
