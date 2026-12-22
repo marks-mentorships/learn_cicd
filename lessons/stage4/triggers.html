@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Choose when a workflow runs</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Choose when a workflow runs</h1>
+<p>A workflow that runs for every change wastes time. <strong>Filters</strong> under <code>on:</code> say which events count. The GitHub behaviour on this page was checked in its documentation on 22 December 2026.</p>
+<h2><code>push</code> and <code>pull_request</code> read <code>branches</code> differently</h2>
+<pre><code class="language-yaml">on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+</code></pre>
+<ul>
+<li>Under <code>push</code>, <code>branches</code> is the branch you pushed to.</li>
+<li>Under <code>pull_request</code>, <code>branches</code> is the <strong>base branch</strong>: the branch you want to merge into. The name of your own branch does not matter.</li>
+</ul>
+<p>So this file starts for a push to <code>main</code>, and for a pull request from any branch into <code>main</code>. A push to <code>fix-typo</code> starts nothing.</p>
+<p>Without <code>types:</code>, <code>pull_request</code> starts when a pull request is opened or reopened, and when new commits reach it. It does not start while the pull request has a merge conflict.</p>
+<h2><code>paths</code>: only when certain files change</h2>
+<p><code>paths:</code> is a list of patterns. The workflow starts if at least one changed file matches.</p>
+<table>
+<thead>
+<tr>
+<th>Pattern</th>
+<th>Matches</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>stays/*.py</code></td>
+<td><code>stays/clean.py</code>, not files in folders below <code>stays/</code></td>
+</tr>
+<tr>
+<td><code>stays/**</code></td>
+<td>every file under <code>stays/</code>, at any depth</td>
+</tr>
+<tr>
+<td><code>"**.py"</code></td>
+<td>every <code>.py</code> file in the repo</td>
+</tr>
+<tr>
+<td><code>"!stays/**/*.md"</code></td>
+<td>takes <code>.md</code> files under <code>stays/</code> out again</td>
+</tr>
+</tbody>
+</table>
+<p><code>*</code> stops at a slash. <code>**</code> does not.</p>
+<p>A pattern that starts with <code>!</code> removes files that an earlier pattern let in. <strong>Order matters.</strong> A <code>!</code> line above the line that lets the file in does nothing, because the later match adds it back. Put quotes around a pattern that starts with <code>!</code> or <code>*</code>. YAML gives both characters its own meaning, and without quotes the file does not load.</p>
+<h2>Filters combine</h2>
+<p><code>branches</code> and <code>paths</code> on the same event must <strong>both</strong> match.</p>
+<p><img alt="The changed files of a pull request fall through two sieves, branches and then paths, and only the model file comes out at the bottom to start the workflow." src="../../images/stage4/triggers/two_sieves.png" /></p>
+<h2>Worked example</h2>
+<p><code>python.yml</code> tests the Python code:</p>
+<pre><code class="language-yaml">on:
+  pull_request:
+    branches: [main]
+    paths:
+      - &quot;stays/**&quot;
+      - &quot;tests/**&quot;
+      - &quot;!stays/**/*.md&quot;
+</code></pre>
+<p><code>warehouse.yml</code> has the same shape for the folder <code>warehouse/</code>, also without its <code>.md</code> files. Here are three pull requests into <code>main</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Pull request changes</th>
+<th><code>python.yml</code></th>
+<th><code>warehouse.yml</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>warehouse/models/marts/city_revenue.sql</code></td>
+<td>does not start</td>
+<td>starts</td>
+</tr>
+<tr>
+<td><code>README.md</code></td>
+<td>does not start</td>
+<td>does not start</td>
+</tr>
+<tr>
+<td><code>stays/clean.py</code></td>
+<td>starts</td>
+<td>does not start</td>
+</tr>
+</tbody>
+</table>
+<h2><code>schedule</code>: run at a time</h2>
+<pre><code class="language-yaml">on:
+  schedule:
+    - cron: &quot;30 1 * * 1&quot;
+</code></pre>
+<p>The five fields of <strong>cron</strong> are minute, hour, day of month, month and day of week. This one means 01:30 every Monday.</p>
+<p>Times are in <strong>UTC</strong> unless you add a <code>timezone:</code> line next to <code>cron:</code>, such as <code>timezone: "Asia/Ho_Chi_Minh"</code>. Hanoi is 7 hours ahead of UTC. So 01:30 UTC on Monday is 08:30 on Monday in Hanoi.</p>
+<p>Three more facts:</p>
+<ul>
+<li>A scheduled workflow runs only from the default branch.</li>
+<li>A run can start late when GitHub is busy.</li>
+<li>In a public repo, GitHub switches schedules off after 60 days without activity.</li>
+</ul>
+<h2><code>workflow_dispatch</code>: a button</h2>
+<pre><code class="language-yaml">on:
+  workflow_dispatch:
+</code></pre>
+<p>Nothing follows the colon. GitHub then shows a <strong>Run workflow</strong> button on the Actions tab. The file must be on the default branch for the button to appear.</p>
+<h2>The trap: a required check that stays Pending</h2>
+<p>A <strong>required check</strong> is a check that must be green before a pull request can merge. You set this up in a later stage.</p>
+<p>If a path or branch filter skips a whole workflow, its checks do not turn green. They stay at <strong>Pending</strong>. If such a check is required, the pull request cannot merge. So do not put a path filter on a workflow whose check is required.</p>
+<p>A job that is skipped by <code>if:</code> is different: it counts as success.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li>Reading <code>pull_request: branches</code> as the name of your branch. It is the base branch.</li>
+<li>A <code>!</code> pattern before the pattern that lets the files in.</li>
+<li>A <code>!</code> pattern without quotes.</li>
+<li>Writing the cron time in Hanoi time without <code>timezone:</code>.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>

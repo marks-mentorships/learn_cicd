@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>The parts of a workflow file</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>The parts of a workflow file</h1>
+<p>So far you ran the checks on your own computer. A <strong>workflow</strong> is a YAML file that tells GitHub to run them for you. It lives in <code>.github/workflows/</code>, one file per workflow. The file name ends in <code>.yml</code> or <code>.yaml</code>.</p>
+<h2>Event, workflow, job, step</h2>
+<p><img alt="The workflow file holds on and jobs, the job check holds runs-on and a numbered list of steps, and the empty runner fills up step by step." src="../../images/stage4/workflow_anatomy/nested_boxes.png" /></p>
+<ul>
+<li>An <strong>event</strong> is something that happens in the repo, such as a push or a pull request. <code>on:</code> lists the events that start the workflow.</li>
+<li>A <strong>workflow</strong> is the whole file.</li>
+<li>A <strong>job</strong> is a named group of steps under <code>jobs:</code>. Each job gets its own machine.</li>
+<li>A <strong>step</strong> is one thing to do. The steps of a job run from top to bottom.</li>
+<li>A <strong>runner</strong> is the machine that runs a job. <code>runs-on: ubuntu-latest</code> asks GitHub for a Linux one.</li>
+</ul>
+<p>One start of a workflow is a <strong>run</strong>.</p>
+<h2><code>uses:</code> and <code>run:</code></h2>
+<p>A step does one of two things.</p>
+<ul>
+<li><code>uses:</code> runs an <strong>action</strong>: a program somebody published, such as <code>actions/checkout</code>.</li>
+<li><code>run:</code> runs shell commands, the same ones you type in a terminal.</li>
+</ul>
+<p>A step has one <code>run:</code> key only. To run two commands in one step, use <code>|</code>. Each line below it is one command:</p>
+<pre><code class="language-yaml">      - name: Show the versions
+        run: |
+          uv --version
+          uv run ruff --version
+</code></pre>
+<p><code>name:</code> is optional. It is the label of the step in the log.</p>
+<h2>The runner starts empty</h2>
+<p>A new runner does not have your repo, your virtual environment or your packages. So a job does three things in this order:</p>
+<ol>
+<li><strong>Checkout.</strong> <code>actions/checkout</code> copies your repo onto the runner.</li>
+<li><strong>Install.</strong> <code>astral-sh/setup-uv</code> installs uv. Then <code>uv sync --locked</code> installs the packages.</li>
+<li><strong>Check.</strong> Your commands run.</li>
+</ol>
+<h2><code>uv sync --locked</code></h2>
+<p><code>uv.lock</code> records the exact version of every package. <code>uv sync --locked</code> installs those versions. If <code>pyproject.toml</code> changed and <code>uv.lock</code> did not, the command fails and does not update the lock file. Here a package was added to <code>pyproject.toml</code> and <code>uv lock</code> was not run:</p>
+<pre><code class="language-text">$ uv sync --locked
+Resolved 86 packages in 386ms
+error: The lockfile at `uv.lock` needs to be updated, but `--locked` was provided.
+
+hint: To update the lockfile, run `uv lock`.
+</code></pre>
+<p>The fix is to run <code>uv lock</code> on your computer and commit <code>uv.lock</code>.</p>
+<h2>Action versions</h2>
+<p>The part after <code>@</code> says which version of the action you want.</p>
+<ul>
+<li><code>actions/checkout@v7</code> follows major version 7. The publisher moves the <code>v7</code> tag to each new 7.x release.</li>
+<li><code>astral-sh/setup-uv@v10.4.2</code> is one release. setup-uv publishes no <code>v10</code> tag, so you write the full number.</li>
+</ul>
+<h2>Events, jobs and variables</h2>
+<p>This small file shows three more things you need:</p>
+<pre><code class="language-yaml">name: Demo
+on:
+  push:
+    branches: [main]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo &quot;lint&quot;
+
+  report:
+    needs: lint
+    runs-on: ubuntu-latest
+    env:
+      BRANCH: ${{ github.head_ref }}
+    steps:
+      - run: echo &quot;branch is $BRANCH&quot;
+</code></pre>
+<ul>
+<li><code>push:</code> with <code>branches: [main]</code> starts the workflow for pushes to <code>main</code> only. The next lesson has more filters.</li>
+<li>Jobs run at the same time unless you say otherwise. <code>needs: lint</code> makes <code>report</code> wait for <code>lint</code> to succeed. The name after <code>needs:</code> must be a job id in the same file.</li>
+<li><code>env:</code> sets environment variables for the job.</li>
+<li><code>${{ }}</code> holds an <strong>expression</strong>. GitHub fills it in before the step runs. In a pull request, <code>github.head_ref</code> is the name of the branch you want to merge. For a push it is empty.</li>
+</ul>
+<h2>Worked example</h2>
+<p>This <code>ci.yml</code> for the stays repo has seven steps. It is not the answer to the exercise.</p>
+<pre><code class="language-yaml">name: CI
+on: pull_request
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run sqlfluff lint warehouse/models
+      - run: uv run pytest
+      - run: uv run dbt build
+        working-directory: warehouse
+</code></pre>
+<p><code>working-directory:</code> runs that step inside a folder. <strong>dbt build</strong> creates the tables of the warehouse and runs its tests.</p>
+<p>The first two steps are actions, so there is nothing to type on your computer. You can run the other five yourself in a copy of the repo. Here is one line of each output. Your times will differ.</p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>One line of the output</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>uv sync --locked</code></td>
+<td><code>Installed 81 packages in 299ms</code></td>
+</tr>
+<tr>
+<td><code>uv run ruff check .</code></td>
+<td><code>All checks passed!</code></td>
+</tr>
+<tr>
+<td><code>uv run sqlfluff lint warehouse/models</code></td>
+<td><code>All Finished!</code></td>
+</tr>
+<tr>
+<td><code>uv run pytest</code></td>
+<td><code>2 passed in 0.02s</code></td>
+</tr>
+<tr>
+<td><code>uv run dbt build</code></td>
+<td><code>Done. PASS=21 WARN=0 ERROR=0 SKIP=0 NO-OP=0 REUSED=0 TOTAL=21</code></td>
+</tr>
+</tbody>
+</table>
+<h2>Check a workflow before you push</h2>
+<p><code>actionlint</code> reads your workflow files and reports mistakes. It does not run them. When it finds nothing, it prints nothing.</p>
+<p>In a lab folder of this course one of its messages looks like this:</p>
+<pre><code class="language-text">.github/workflows/ci.yml:23:5: unexpected key &quot;runs_on&quot; for &quot;job&quot; section. expected one of &quot;concurrency&quot;, ... [syntax-check]
+   |
+23 |     runs_on: ubuntu-latest
+   |     ^~~~~~~~
+</code></pre>
+<p>Read it from left to right: file, line 23, column 5, the message, and in brackets the rule that found it. The <code>^</code> marks the spot. The list of allowed keys is cut here.</p>
+<p>actionlint does not know every input of the newest action versions, so a typo under <code>with:</code> can slip through.</p>
+<h2>How this course checks your workflow</h2>
+<p>The course does not use GitHub. When you press <code>v</code>, it runs actionlint and then a small local runner. The runner starts each job in an empty folder. <code>actions/checkout</code> copies the practice repo into it, <code>run:</code> steps run in bash with the flags GitHub uses, and <code>setup-uv</code> does nothing because the tools are already installed. It knows only what this course uses. A real GitHub runner does more.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li>No checkout step. <code>uv sync --locked</code> then has no <code>pyproject.toml</code> to read.</li>
+<li><code>runs_on</code> instead of <code>runs-on</code>, or <code>pull_requests</code> instead of <code>pull_request</code>.</li>
+<li>Two <code>run:</code> keys in one step. Use <code>run: |</code>.</li>
+<li>Writing <code>@v10</code> for setup-uv. That tag does not exist.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>

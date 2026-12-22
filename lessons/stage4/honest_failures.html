@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Read a red run, and keep red runs red</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Read a red run, and keep red runs red</h1>
+<p>A check is useful only if it turns red when the code is broken.</p>
+<h2>Read a log from the bottom</h2>
+<p>Open the red step on GitHub and start at the last lines:</p>
+<ol>
+<li><strong>The exit code.</strong> <code>Process completed with exit code 1.</code></li>
+<li><strong>The output</strong> above it: what the tool complained about.</li>
+<li><strong>The command</strong> at the top of the step: what ran.</li>
+</ol>
+<p>This is the end of a failing test run in the stays repo:</p>
+<pre><code class="language-text">E       ValueError: could not convert string to float: '12,5'
+
+stays/clean.py:16: ValueError
+=========================== short test summary info ============================
+FAILED tests/test_clean.py::test_parse_price_reads_decimal_comma - ValueError...
+========================= 1 failed, 1 passed in 0.06s ==========================
+</code></pre>
+<p>The summary names the test and the error. The line <code>stays/clean.py:16</code> names the file and the line.</p>
+<h2>The exit code decides</h2>
+<p>Every command leaves a number behind. <strong>0 means success</strong>, anything else means failure. A step fails when its command ends with a number other than 0. The later steps of that job are then skipped.</p>
+<h2>Two settings that turn red into green</h2>
+<ul>
+<li><code>command || true</code> runs <code>true</code> when the command fails. <code>true</code> always succeeds, so the step succeeds.</li>
+<li><code>continue-on-error: true</code> lets the job carry on and succeed although the step failed.</li>
+</ul>
+<pre><code class="language-yaml">      - run: uv run pytest || true
+
+      - run: uv run pytest
+        continue-on-error: true
+</code></pre>
+<p>In both cases the log still shows the errors, but the check is green. Few people open the log of a green check.</p>
+<h2>Pipes can lose a failure</h2>
+<p><code>tee</code> shows output and also writes it to a file:</p>
+<pre><code class="language-text">uv run pytest | tee test-report.txt
+</code></pre>
+<p>A pipe returns the exit code of its <strong>last</strong> command. That is <code>tee</code>, and <code>tee</code> succeeds. The option <strong>pipefail</strong> changes this: the pipe fails if any command in it fails.</p>
+<p><img alt="The same failing pytest piped into tee gives a step that reports 0 without pipefail and 1 with pipefail." src="../../images/stage4/honest_failures/two_pipes.png" /></p>
+<p>GitHub runs a <code>run:</code> step on Linux like this:</p>
+<table>
+<thead>
+<tr>
+<th>In the step</th>
+<th>GitHub uses</th>
+<th>pipefail</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>no <code>shell:</code> line</td>
+<td><code>bash -e</code></td>
+<td>off</td>
+</tr>
+<tr>
+<td><code>shell: bash</code></td>
+<td><code>bash --noprofile --norc -eo pipefail</code></td>
+<td>on</td>
+</tr>
+</tbody>
+</table>
+<p><code>-e</code> stops the script at the first failing command. It does not look inside a pipe. (Checked in the GitHub documentation on 22 December 2026.)</p>
+<h2>Worked example</h2>
+<p>One failing test, three settings. Put the step&rsquo;s command in a file, then run the file as GitHub would:</p>
+<pre><code class="language-bash">uv run cicd-lab honest_checks --variant bad_test
+cd playground/honest_checks
+
+echo 'uv run pytest' &gt; plain.sh
+echo 'uv run pytest | tee test-report.txt' &gt; pipe.sh
+
+bash -e plain.sh; echo $?
+bash -e pipe.sh; echo $?
+bash -eo pipefail pipe.sh; echo $?
+</code></pre>
+<p><code>cicd-lab</code> builds a copy of the repo, and <code>--variant bad_test</code> puts a bug in it. The last line each <code>bash</code> command prints is its exit code:</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Command in the step</th>
+<th>Exit code</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>plain</td>
+<td><code>uv run pytest</code></td>
+<td>1</td>
+</tr>
+<tr>
+<td>pipe, no <code>shell:</code></td>
+<td><code>uv run pytest</code> piped into <code>tee</code></td>
+<td><strong>0</strong></td>
+</tr>
+<tr>
+<td>pipe, <code>shell: bash</code></td>
+<td><code>uv run pytest</code> piped into <code>tee</code></td>
+<td>1</td>
+</tr>
+</tbody>
+</table>
+<p>The test failed all three times. One setting hid it.</p>
+<p>Your terminal behaves the same way. <code>(pytest | tee test-report.txt); echo $?</code> prints <code>0</code> although the test failed, unless your shell has pipefail switched on.</p>
+<h2><code>if: always()</code>: run even after a failure</h2>
+<p>A failed step normally skips the steps after it. A report is most useful when the check failed, so the upload step needs a condition:</p>
+<pre><code class="language-yaml">      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: lint-report
+          path: lint-report.txt
+</code></pre>
+<p>An <strong>artifact</strong> is a file that a run keeps so you can download it later.</p>
+<p><code>if: always()</code> is right for uploading a report. It is wrong for a deploy, which must not run after a failed test. It does not change the result of the job: the failed step still makes it red.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li>Adding <code>|| true</code> to get a green check &ldquo;for now&rdquo;.</li>
+<li>Piping into <code>tee</code> without <code>shell: bash</code>.</li>
+<li>Uploading the report without <code>if: always()</code>, so there is no report when you need it.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>

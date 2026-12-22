@@ -1,0 +1,113 @@
+topic: stage4
+questions:
+  - id: stage4_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "Which list goes from the outside to the inside?"
+    options:
+      a: "Job, workflow, step"
+      b: "Workflow, job, step"
+      c: "Step, job, workflow"
+      d: "Workflow, step, job"
+    answer: b
+    explanation: |
+      A workflow file holds jobs, and each job holds steps. A step either runs an action with `uses:` or shell commands with `run:`.
+    related_item: workflow_anatomy
+
+  - id: stage4_02
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A job's first step is `uv sync --locked`. Why does it fail on GitHub?"
+    options:
+      a: "The runner has no copy of the repo"
+      b: "`uv sync` only works on Mac and on Windows"
+      c: "The flag `--locked` blocks all installs on GitHub"
+      d: "The job needs a second job to start first"
+    answer: a
+    explanation: |
+      Each job starts on a new machine without your files. `actions/checkout` must copy the repo first, and uv must be installed too.
+    related_item: first_workflow
+
+  - id: stage4_03
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A workflow has `on: pull_request:` with `branches: [main]`. What is `main` compared with?"
+    options:
+      a: "The branch that holds the new commits"
+      b: "The branch named in the last commit message"
+      c: "The branch the pull request merges into"
+      d: "Every branch that exists in the repo"
+    answer: c
+    explanation: |
+      For `pull_request`, `branches` filters on the base branch. For `push`, it filters on the branch you pushed to.
+    related_item: triggers
+
+  - id: stage4_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A required check belongs to a workflow with a `paths` filter. A pull request changes only files outside those paths. What happens?"
+    options:
+      a: "The check turns green, so the merge goes ahead"
+      b: "The check turns red, and you must run it again"
+      c: "GitHub drops the requirement for this pull request"
+      d: "The check stays Pending and blocks merging"
+    answer: d
+    explanation: |
+      A workflow skipped by a path filter never reports a result, so its check stays at Pending. A job skipped by `if:` is different: it counts as success.
+    related_item: triggers
+
+  - id: stage4_05
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A schedule is `cron: \"0 2 * * *\"` with no `timezone:` line. When does it run in Hanoi?"
+    options:
+      a: "At 09:00 each day"
+      b: "At 02:00 each day"
+      c: "At 19:00 each day"
+      d: "At 14:00 each day"
+    answer: a
+    explanation: |
+      Without `timezone:`, cron uses UTC. Hanoi is 7 hours ahead, so 02:00 UTC is 09:00 in Hanoi.
+    related_item: trigger_rules
+
+  - id: stage4_06
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Which line lets a failing test end in a green check?"
+    options:
+      a: "`if: always()` on the upload step after it"
+      b: "`continue-on-error: true` on the test step"
+      c: "`needs: lint` on the job that runs the tests"
+      d: "`shell: bash` on the step that runs the tests"
+    answer: b
+    explanation: |
+      `continue-on-error: true` lets the job succeed although the step failed. `|| true` and a pipe without pipefail hide failures too.
+    related_item: honest_checks
+
+  - id: stage4_07
+    difficulty: hard
+    type: multiple_choice
+    prompt: "A step has no `shell:` line and runs `pytest | tee report.txt`. A test fails. What is the result of the step?"
+    options:
+      a: "Failure, because `-e` stops at any failing command"
+      b: "Skipped, because `tee` never received any output"
+      c: "Success: the pipe returns what `tee` returns"
+      d: "Failure, since pytest writes its errors to the file"
+    answer: c
+    explanation: |
+      Without `shell:`, GitHub runs `bash -e`, which has no pipefail. `shell: bash` runs `bash -eo pipefail`, and then the step fails.
+    related_item: honest_failures
+
+  - id: stage4_08
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Which mistake can actionlint report before you push?"
+    options:
+      a: "A unit test that expects the wrong number"
+      b: "A SQL model that uses a column that is missing"
+      c: "A required check that was never set up on GitHub"
+      d: "A `needs:` that names a job that does not exist"
+    answer: d
+    explanation: |
+      actionlint reads the workflow file: unknown events and keys, bad expressions and missing jobs in `needs:`. It does not run your tests or your SQL, and it knows nothing about the settings of your repo.
+    related_item: fix_workflow
