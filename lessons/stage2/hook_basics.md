@@ -4,7 +4,7 @@
 
 A **git hook** is a script that git runs at a certain moment. The **pre-commit hook** runs after you type `git commit` and before the commit is made. If the script ends with an exit code that is not 0, git stops and there is no commit.
 
-That makes it a good place for fast checks. An fixes a mistake while the code is still in front of her, before anyone else sees it.
+That makes it a good place for fast checks. An, the analyst, fixes a mistake while the code is still in front of her, before anyone else sees it.
 
 ![git commit on the left, a gate with ruff and sqlfluff in the middle, a new commit on the right, and an arrow from the gate back to the staging area.](../../images/stage2/hook_basics/hook_gate.png)
 

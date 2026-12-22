@@ -33,9 +33,11 @@ repos:
 
 `repo: local` uses the tools installed on your computer. A published repo brings its own copy of the tool, at the version in `rev`.
 
+The published `ruff-format` hook runs without `--check`. It rewrites the file and fails the commit, unlike the local hook that only reports. Look at the change, `git add` the file and commit again.
+
 ## Pin rev to a tag
 
-A **tag** is a fixed name for one version. A branch such as `main` moves every day, so two people with the same config could run different checks. To **pin** is to write the exact version.
+A **tag** is a fixed name for one version. A branch such as `main` moves whenever somebody pushes to it, so two people with the same config could run different checks. To **pin** is to write the exact version.
 
 Each project names its tags its own way. ruff-pre-commit writes `v0.17.8`. sqlfluff writes `4.6.1`, with no `v`. Check the project's tag list.
 
@@ -78,7 +80,7 @@ sqlfluff-lint........................................(no files to check)Skipped
 - `detect-private-key`: no private key gets committed.
 - `check-added-large-files`: no large file gets committed. Its limit is 500 KB unless you set `--maxkb`.
 
-Git keeps every committed file in its history, so a big CSV is much easier to stop than to remove. Stage a 700 KB CSV and commit:
+Git keeps every committed file in its history, so a big CSV is much easier to stop than to remove. Here is an example from An's repo, with the config above installed. She stages a 700 KB CSV and commits:
 
 ```bash
 git add seeds_big.csv

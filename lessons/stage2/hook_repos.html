@@ -41,8 +41,9 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <li><code>files</code>: the same path filter as in a local hook. The <code>sqlfluff-lint</code> hook already asks for SQL files only, so the folder is enough here.</li>
 </ul>
 <p><code>repo: local</code> uses the tools installed on your computer. A published repo brings its own copy of the tool, at the version in <code>rev</code>.</p>
+<p>The published <code>ruff-format</code> hook runs without <code>--check</code>. It rewrites the file and fails the commit, unlike the local hook that only reports. Look at the change, <code>git add</code> the file and commit again.</p>
 <h2>Pin rev to a tag</h2>
-<p>A <strong>tag</strong> is a fixed name for one version. A branch such as <code>main</code> moves every day, so two people with the same config could run different checks. To <strong>pin</strong> is to write the exact version.</p>
+<p>A <strong>tag</strong> is a fixed name for one version. A branch such as <code>main</code> moves whenever somebody pushes to it, so two people with the same config could run different checks. To <strong>pin</strong> is to write the exact version.</p>
 <p>Each project names its tags its own way. ruff-pre-commit writes <code>v0.17.8</code>. sqlfluff writes <code>4.6.1</code>, with no <code>v</code>. Check the project&rsquo;s tag list.</p>
 <p><img alt="A pre-commit config with three repo blocks, each rev pointing to a tag in that project's tag list: v6.0.0, v0.17.8 and 4.6.1." src="../../images/stage2/hook_repos/rev_to_tag.png" /></p>
 <p>With <code>rev: v4.6.1</code> for sqlfluff, the run ends with:</p>
@@ -72,7 +73,7 @@ sqlfluff-lint........................................(no files to check)Skipped
 <li><code>detect-private-key</code>: no private key gets committed.</li>
 <li><code>check-added-large-files</code>: no large file gets committed. Its limit is 500 KB unless you set <code>--maxkb</code>.</li>
 </ul>
-<p>Git keeps every committed file in its history, so a big CSV is much easier to stop than to remove. Stage a 700 KB CSV and commit:</p>
+<p>Git keeps every committed file in its history, so a big CSV is much easier to stop than to remove. Here is an example from An&rsquo;s repo, with the config above installed. She stages a 700 KB CSV and commits:</p>
 <pre><code class="language-bash">git add seeds_big.csv
 git commit -m &quot;Add export&quot;
 </code></pre>
