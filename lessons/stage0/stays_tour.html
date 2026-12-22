@@ -136,7 +136,7 @@ echo $?
 </tr>
 </tbody>
 </table>
-<p>Most tools answer <code>--version</code> with one line. <code>dbt</code> prints more:</p>
+<p>Most tools answer <code>--version</code> with a line or a few. In <code>dbt</code>, look for the right line:</p>
 <pre><code>$ dbt --version
 Core:
   - installed: 1.12.8
@@ -153,7 +153,7 @@ Plugins:
 <ul>
 <li><strong><code>command not found: ruff</code>.</strong> The course&rsquo;s tools are off. Run <code>source .venv/bin/activate</code> from the course folder.</li>
 <li><strong>Editing inside <code>playground/</code>.</strong> The next <code>cicd-lab</code> deletes your edit.</li>
-<li><strong>Running <code>cicd-lab</code> from inside <code>playground/</code>.</strong> Go back to the course folder first: <code>cd ~/learn_cicd</code>.</li>
+<li><strong>Running <code>cicd-lab</code> from inside <code>playground/</code>.</strong> <code>uv</code> then uses the copy&rsquo;s own project and says <code>Failed to spawn: cicd-lab</code>. Go back to the course folder first: <code>cd ~/learn_cicd</code>.</li>
 <li><strong>Reading <code>echo $?</code> too late.</strong> It shows the last command only. A second <code>echo $?</code> shows the result of the first <code>echo</code>.</li>
 </ul>
 <p>Press <code>n</code> and do the exercise.</p>

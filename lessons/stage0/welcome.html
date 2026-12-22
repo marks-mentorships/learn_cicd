@@ -14,14 +14,14 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <h1>Why data repos need automated checks</h1>
 <h2>A Friday rename</h2>
 <p>An is the analyst at a small homestay booking app in Hanoi. On Friday she renames the column <code>status</code> to <code>booking_status</code> in one model. A <strong>model</strong> is a SQL file that dbt, a tool for building tables, turns into a table or a view.</p>
-<p>Another model, <code>fct_bookings</code>, still asks for <code>status</code>. Nobody runs it on Friday. On Monday the nightly build reaches it and stops:</p>
+<p>Another model, <code>fct_bookings</code>, still asks for <code>status</code>. Nobody runs it on Friday. The tables are rebuilt every Monday morning. On Monday the build reaches <code>fct_bookings</code> and stops:</p>
 <pre><code>[ERROR]: in model fct_bookings (models/marts/fct_bookings.sql)
   Runtime Error in model fct_bookings (models/marts/fct_bookings.sql)
   Binder Error: Values list &quot;bookings&quot; does not have a column named &quot;status&quot;
 ...
 Done. PASS=13 WARN=0 ERROR=1 SKIP=7 NO-OP=0 REUSED=0 TOTAL=21
 </code></pre>
-<p>The revenue table comes after <code>fct_bookings</code>, so dbt skips it. The table is still there, with Friday&rsquo;s numbers. It looks fine and it is out of date. Linh, the founder, reads it.</p>
+<p>The revenue table comes after <code>fct_bookings</code>, so dbt skips it. The table is still there, with the numbers from the last good build. It looks fine and it is out of date. Linh, the founder, reads it.</p>
 <h2>CI: the same checks, on every change</h2>
 <p>A <strong>check</strong> is a command that ends green (passed) or red (failed).</p>
 <p><strong>CI</strong> (continuous integration) means that checks run on every change, before the change joins <code>main</code>:</p>
@@ -31,7 +31,7 @@ Done. PASS=13 WARN=0 ERROR=1 SKIP=7 NO-OP=0 REUSED=0 TOTAL=21
 <li><strong>A clean machine.</strong> GitHub runs them on a new computer. A file that exists only on An&rsquo;s laptop cannot help the change pass.</li>
 </ul>
 <p>With CI, An&rsquo;s pull request turns red on Friday, while the mistake is still on her branch.</p>
-<p>A red check does not block the merge button by itself. That is a repo setting. You learn it in Stage 8.</p>
+<p>A red check does not block the merge button by itself. That is a repo setting (checked in GitHub&rsquo;s documentation on 2026-12-22). You learn it in Stage 8.</p>
 <h2>CD: getting a checked change to users</h2>
 <p><strong>CD</strong> (continuous delivery or continuous deployment) is the step that puts a checked change in front of users. To <strong>deploy</strong> is to do that step. Here it means: build the real tables that people read.</p>
 <p>With continuous delivery a person decides when to deploy. With continuous deployment a passing change deploys by itself.</p>

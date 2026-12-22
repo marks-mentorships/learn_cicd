@@ -4,7 +4,7 @@
 
 An is the analyst at a small homestay booking app in Hanoi. On Friday she renames the column `status` to `booking_status` in one model. A **model** is a SQL file that dbt, a tool for building tables, turns into a table or a view.
 
-Another model, `fct_bookings`, still asks for `status`. Nobody runs it on Friday. On Monday the nightly build reaches it and stops:
+Another model, `fct_bookings`, still asks for `status`. Nobody runs it on Friday. The tables are rebuilt every Monday morning. On Monday the build reaches `fct_bookings` and stops:
 
 ```
 [ERROR]: in model fct_bookings (models/marts/fct_bookings.sql)
@@ -14,7 +14,7 @@ Another model, `fct_bookings`, still asks for `status`. Nobody runs it on Friday
 Done. PASS=13 WARN=0 ERROR=1 SKIP=7 NO-OP=0 REUSED=0 TOTAL=21
 ```
 
-The revenue table comes after `fct_bookings`, so dbt skips it. The table is still there, with Friday's numbers. It looks fine and it is out of date. Linh, the founder, reads it.
+The revenue table comes after `fct_bookings`, so dbt skips it. The table is still there, with the numbers from the last good build. It looks fine and it is out of date. Linh, the founder, reads it.
 
 ## CI: the same checks, on every change
 
@@ -28,7 +28,7 @@ A **check** is a command that ends green (passed) or red (failed).
 
 With CI, An's pull request turns red on Friday, while the mistake is still on her branch.
 
-A red check does not block the merge button by itself. That is a repo setting. You learn it in Stage 8.
+A red check does not block the merge button by itself. That is a repo setting (checked in GitHub's documentation on 2026-12-22). You learn it in Stage 8.
 
 ## CD: getting a checked change to users
 

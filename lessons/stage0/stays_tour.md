@@ -127,7 +127,7 @@ The course installs fixed versions, so your output matches the lessons.
 | dbt | 1.12.8 | builds and tests tables |
 | actionlint | 1.7.12 | checks workflow files |
 
-Most tools answer `--version` with one line. `dbt` prints more:
+Most tools answer `--version` with a line or a few. In `dbt`, look for the right line:
 
 ```
 $ dbt --version
@@ -150,7 +150,7 @@ Your number is the one next to `installed`. dbt may also print a notice that dbt
 
 - **`command not found: ruff`.** The course's tools are off. Run `source .venv/bin/activate` from the course folder.
 - **Editing inside `playground/`.** The next `cicd-lab` deletes your edit.
-- **Running `cicd-lab` from inside `playground/`.** Go back to the course folder first: `cd ~/learn_cicd`.
+- **Running `cicd-lab` from inside `playground/`.** `uv` then uses the copy's own project and says `Failed to spawn: cicd-lab`. Go back to the course folder first: `cd ~/learn_cicd`.
 - **Reading `echo $?` too late.** It shows the last command only. A second `echo $?` shows the result of the first `echo`.
 
 Press `n` and do the exercise.
