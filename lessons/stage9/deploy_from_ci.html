@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Let CI do the deploy</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Let CI do the deploy</h1>
+<p>You can deploy from your laptop. Then production holds whatever was on your laptop that day. Let a workflow do it: it takes the code from <code>main</code>, after the checks, the same way each time.</p>
+<h2>After the checks, on main only</h2>
+<pre><code class="language-yaml">  deploy:
+    needs: check
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+</code></pre>
+<ul>
+<li><code>needs: check</code> makes <code>deploy</code> wait. If <code>check</code> fails, <code>deploy</code> is skipped.</li>
+<li><code>if:</code> runs the job only for the branch <code>main</code>. <code>github.ref</code> is the full name, <code>refs/heads/main</code>.</li>
+</ul>
+<p><code>push: branches: [main]</code> under <code>on:</code> is not enough. A workflow with <code>workflow_dispatch</code> can be started by hand on any branch.</p>
+<p>Do not put <code>if: always()</code> on a deploy job. It would deploy code that failed its checks.</p>
+<h2><code>environment: production</code></h2>
+<pre><code class="language-yaml">    environment: production
+</code></pre>
+<p>An <strong>environment</strong> is a named place in the repo settings for the things a deploy needs:</p>
+<ul>
+<li>its own secrets, which only jobs that name the environment can read</li>
+<li>an approval step: the job waits until a chosen person clicks approve</li>
+</ul>
+<p>What you get depends on the plan (GitHub documentation, checked December 2026):</p>
+<ul>
+<li>On Free, Pro and Team plans, required reviewers work in public repos only.</li>
+<li>On Free, environment secrets work in public repos only.</li>
+</ul>
+<h2>One deploy at a time</h2>
+<pre><code class="language-yaml">    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+</code></pre>
+<p>Jobs with the same <code>group</code> name never run at the same time. <code>cancel-in-progress: false</code> lets the running deploy finish. A deploy that is cut off halfway is the thing to avoid.</p>
+<h3>Worked example: two merges, one minute apart</h3>
+<p>This is a timeline to read, not the output of a run. A deploy here takes 3 minutes.</p>
+<p>Without a concurrency group:</p>
+<pre><code>10:00  merge A   deploy A starts
+10:01  merge B   deploy B starts     both write to production
+10:03            deploy A ends
+10:04            deploy B ends
+</code></pre>
+<p>With the group:</p>
+<pre><code>10:00  merge A   deploy A starts
+10:01  merge B   deploy B waits
+10:03            deploy A ends, deploy B starts
+10:06            deploy B ends
+</code></pre>
+<p>By default only one run can wait in a group. A newer one replaces it, and the older waiting run is cancelled. So with merges A, B and C in quick succession, B may never deploy. C holds the changes of B, so nothing is lost. GitHub also has <code>queue: max</code> to keep more runs waiting. It does not promise the order in which they start (documentation checked December 2026).</p>
+<h2>Where the files go</h2>
+<p>In this course <code>site/</code> stands in for production. It is a folder on the runner, and it disappears with the runner. In a real job, <code>DEPLOY_DIR</code> points at storage that outlives the runner, or the deploy writes to the production schema of a warehouse.</p>
+<p>The version comes from <code>pyproject.toml</code>:</p>
+<pre><code class="language-bash">uv version --short
+</code></pre>
+<pre><code>1.3.0
+</code></pre>
+<p>A merge that does not change the version deploys the same number again. On storage that lasts, that rebuilds the live release, which the last lesson told you to avoid.</p>
+<h2>Keep the state of this deploy</h2>
+<pre><code class="language-yaml">      - uses: actions/upload-artifact@v7
+        with:
+          name: prod-state
+          path: prod-state/
+          if-no-files-found: error
+</code></pre>
+<p>The deploy step copies <code>manifest.json</code> and <code>stays.duckdb</code> into <code>prod-state/</code>. The slim job from Stage 7 downloads this artifact, so it knows what production looks like. <code>if-no-files-found: error</code> turns a missing folder into a red job. Without it you get only a warning.</p>
+<h2>The gate job <code>ci-ok</code></h2>
+<p>A branch rule should require one check, not a list that changes with every new job. So <code>ci.yml</code> ends with a gate:</p>
+<pre><code class="language-yaml">  ci-ok:
+    needs: [lint, test, warehouse]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          test &quot;${{ needs.lint.result }}&quot; = success
+          test &quot;${{ needs.test.result }}&quot; = success
+          test &quot;${{ needs.warehouse.result }}&quot; = success
+</code></pre>
+<ul>
+<li><code>if: always()</code> makes the job run even when a job it needs failed. Without it, <code>ci-ok</code> is skipped, and GitHub counts a skipped job as success.</li>
+<li><code>needs.&lt;job&gt;.result</code> is <code>success</code>, <code>failure</code>, <code>cancelled</code> or <code>skipped</code>.</li>
+<li><code>test</code> exits with 1 when the two words differ. The step stops at the first line that fails.</li>
+</ul>
+<p>You can try the logic in your terminal. Here the second job was skipped:</p>
+<pre><code class="language-bash">bash -e -c 'test success = success; test skipped = success'; echo $?
+</code></pre>
+<pre><code>1
+</code></pre>
+<h2>The whole path</h2>
+<p><img alt="The path from git commit through the pull request, the ci-ok gate, the merge and the deploy to the live release 1.4.0, with the file that controls each step written below it." src="../../images/stage9/deploy_from_ci/whole_path.png" /></p>
+<ol>
+<li>An commits. The pre-commit hooks run.</li>
+<li>An opens a pull request. <code>ci.yml</code> runs lint, test and the warehouse build.</li>
+<li><code>ci-ok</code> turns green only if all of them did.</li>
+<li>The branch rule lets An merge.</li>
+<li>The merge to <code>main</code> starts <code>deploy.yml</code>.</li>
+<li>The deploy builds aside, runs the smoke test and moves <code>current</code>.</li>
+<li>A version tag starts the release from Stage 8.</li>
+</ol>
+<p>This is the <strong>pipeline</strong>: every part you built, in one line from a commit to the people who read the data.</p>
+<h2>What to learn next</h2>
+<ul>
+<li>The same moves in a cloud warehouse: build in a new schema, test it, then swap the names.</li>
+<li>An orchestrator, which runs the data loads on a schedule. CI/CD ships the code that it runs.</li>
+<li>Monitoring: a check on production itself, every day, not only at deploy time.</li>
+</ul>
+<h2>Common mistakes</h2>
+<ul>
+<li>No <code>needs</code>, so the deploy runs at the same time as the checks.</li>
+<li><code>cancel-in-progress: true</code> on a deploy.</li>
+<li>A gate job without <code>if: always()</code>.</li>
+<li>A gate job that only prints a message. It cannot fail.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>

@@ -1,0 +1,113 @@
+topic: stage9
+questions:
+  - id: stage9_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A deploy job has `needs: check`. Someone starts the workflow by hand on a feature branch and `check` passes. What keeps that code out of production?"
+    options:
+      a: "`needs: check`, because it waits for the tests"
+      b: "`environment: production` alone, with no rules set"
+      c: "`push: branches: [main]` under `on:`"
+      d: "`if: github.ref == 'refs/heads/main'` on the job"
+    answer: d
+    explanation: |
+      `workflow_dispatch` can start a run on any branch, and the branch filter under `push` does not apply to it. The `if:` on the job does. `needs` only makes the job wait.
+    related_item: deploy_job
+
+  - id: stage9_02
+    difficulty: easy
+    type: multiple_choice
+    prompt: "Why build the new release in its own folder before touching `current`?"
+    options:
+      a: "Readers keep the old file until the new one is tested"
+      b: "dbt cannot write into a folder that a link is pointing at today"
+      c: "It makes the build finish in much less time"
+      d: "Git needs a separate folder for each version tag"
+    answer: a
+    explanation: |
+      Build aside, test, then switch. While the build runs, and if it fails, `current` still points at the old release.
+    related_item: safe_deploys
+
+  - id: stage9_03
+    difficulty: medium
+    type: multiple_choice
+    prompt: "All 21 nodes of `dbt build` pass, but the app exported every booking as pending. What is the job of the smoke test here?"
+    options:
+      a: "To run the same data tests a second time on the file"
+      b: "To fix the status column before the switch happens"
+      c: "To see that the result has no revenue and stop"
+      d: "To check the SQL style of the models again"
+    answer: c
+    explanation: |
+      The data tests check rules you wrote, and `pending` is allowed. The smoke test asks a blunt question of the finished result: are there cities and revenue? It changes nothing. It exits with 1, so the link does not move.
+    related_item: safe_deploys
+
+  - id: stage9_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "The deploy of a new version dies halfway and you run it again. What must the script do?"
+    options:
+      a: "Refuse, because the folder for that version exists"
+      b: "Work again and give the same result"
+      c: "Keep the half built file and add the rest to it"
+      d: "Switch `current` first so the retry is quicker"
+    answer: b
+    explanation: |
+      Deploys get repeated. The script empties the folder of that version and builds it again. Do not do this to the version that is live: it would delete the file readers use.
+    related_item: deploy_script
+
+  - id: stage9_05
+    difficulty: easy
+    type: multiple_choice
+    prompt: "Release 1.4.0 is live and its numbers are wrong. 1.3.0 is still in `releases/`. What is the quickest way back?"
+    options:
+      a: "Delete the `current` link and wait for the next merge"
+      b: "Edit the database file of 1.4.0 by hand"
+      c: "Run the deploy of 1.4.0 one more time"
+      d: "Point `current` at the folder of 1.3.0"
+    answer: d
+    explanation: |
+      The old release is still there, so moving the link is enough. Nothing has to be built. Rebuilding 1.4.0 would empty the live folder first.
+    related_item: safe_deploys
+
+  - id: stage9_06
+    difficulty: medium
+    type: multiple_choice
+    prompt: "What does `environment: production` on a job give you?"
+    options:
+      a: "A place for deploy secrets and an approval step"
+      b: "A larger and faster runner that only deploy jobs can use"
+      c: "A copy of the production database on the runner"
+      d: "A lock that runs one deploy at a time"
+    answer: a
+    explanation: |
+      An environment holds its own secrets and protection rules. Which of them you can use depends on the plan and on whether the repo is public. Running one at a time is the job of `concurrency`.
+    related_item: deploy_job
+
+  - id: stage9_07
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A deploy job has the group `deploy-production` with `cancel-in-progress: false`. A second merge lands while a deploy runs. What happens?"
+    options:
+      a: "The running deploy is cancelled and the new one starts"
+      b: "Both deploys run side by side and the last one wins"
+      c: "The new deploy waits until the running one ends"
+      d: "The new deploy fails at once with an error"
+    answer: c
+    explanation: |
+      One job of a group runs at a time. The running one is never cut off. By default only one can wait, so a third merge would replace the waiting one.
+    related_item: deploy_from_ci
+
+  - id: stage9_08
+    difficulty: hard
+    type: multiple_choice
+    prompt: "Which job should have `if: always()`?"
+    options:
+      a: "`deploy`, so that each merge reaches production"
+      b: "`ci-ok`, so that it can report a failed job"
+      c: "Both, because a skipped job blocks the merge"
+      d: "Neither, because `needs` already runs the job"
+    answer: b
+    explanation: |
+      Without it, `ci-ok` is skipped when a job it needs fails, and a skipped job counts as success. On a deploy job, `always()` would ship code that failed.
+    related_item: full_pipeline

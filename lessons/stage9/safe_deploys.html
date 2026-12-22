@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Deploy without breaking what works</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Deploy without breaking what works</h1>
+<p>The checks passed and the change is merged. Nobody sees it yet. To <strong>deploy</strong> is to put the new version where people use it.</p>
+<h2>What production is here</h2>
+<p><strong>Production</strong> is the version that people read. In this course it is a folder:</p>
+<ul>
+<li><code>site/releases/</code> holds one folder per version, each with its own <code>stays.duckdb</code>.</li>
+<li><code>site/current</code> is a <strong>link</strong> that points at one of those folders. Readers always open <code>site/current/stays.duckdb</code>.</li>
+</ul>
+<p>A link (a symbolic link) is a small file that says &ldquo;look over there&rdquo;. In your job, production may be a warehouse schema, a bucket or a server. The idea is the same.</p>
+<p><img alt="Readers open site/current. The link current moves from release 1.3.0 to 1.4.0 after the smoke test passes, and a dashed arrow shows the way back to 1.3.0." src="../../images/stage9/safe_deploys/releases.png" /></p>
+<h2>The five moves</h2>
+<ol>
+<li><strong>Build aside.</strong> Build the new version in its own folder, next to the old one.</li>
+<li><strong>Smoke test.</strong> Ask the finished result a few quick questions.</li>
+<li><strong>Switch.</strong> Point <code>current</code> at the new folder.</li>
+<li><strong>Stop on failure.</strong> If the build or the test fails, do not switch. Readers notice nothing.</li>
+<li><strong>Go back.</strong> If something is wrong later, point <code>current</code> at the release before.</li>
+</ol>
+<p>A <strong>smoke test</strong> is short and blunt: is there anything here at all? Ours is <code>scripts/smoke_test.py</code>. It counts the rows of <code>prod.city_revenue</code> and adds up the revenue. It fails when either is zero.</p>
+<p>The tests before the merge check the code. The smoke test checks the thing you are about to publish, built from the data of today.</p>
+<h2>Worked example: all tests green, nothing to show</h2>
+<p>Start a lab, from the course folder:</p>
+<pre><code class="language-bash">source .venv/bin/activate
+uv run cicd-lab deploy_script
+cd playground/deploy_script
+export DEPLOY_DIR=&quot;$PWD/site&quot;
+</code></pre>
+<p>Build release 1.3.0 in its own folder:</p>
+<pre><code class="language-bash">mkdir -p site/releases/1.3.0
+(cd warehouse &amp;&amp; STAYS_DB=&quot;$DEPLOY_DIR/releases/1.3.0/stays.duckdb&quot; dbt build --target prod --quiet)
+python scripts/smoke_test.py site/releases/1.3.0/stays.duckdb
+</code></pre>
+<pre><code>4 cities, revenue 26428.00
+</code></pre>
+<ul>
+<li><code>STAYS_DB</code> tells the dbt project which database file to write.</li>
+<li><code>--target prod</code> writes to the schema <code>prod</code>.</li>
+<li><code>--quiet</code> hides the progress lines.</li>
+</ul>
+<p>The test passed, so switch. Then ask where the link points:</p>
+<pre><code class="language-bash">ln -sfn &quot;$DEPLOY_DIR/releases/1.3.0&quot; site/current
+basename &quot;$(readlink site/current)&quot;
+</code></pre>
+<pre><code>1.3.0
+</code></pre>
+<ul>
+<li><code>ln -s</code> makes a symbolic link. <code>-f</code> replaces one that is already there.</li>
+<li><code>-n</code> treats <code>current</code> as the link itself, not as the folder behind it. Without <code>-n</code>, the second deploy puts a new link inside the old release, and <code>current</code> does not move.</li>
+<li><code>readlink</code> prints where a link points. <code>basename</code> keeps the last part of that path.</li>
+</ul>
+<p>Now the app has a bug: it exports every paid booking as pending. Change the data the same way, and build 1.4.0:</p>
+<pre><code class="language-bash">sed &quot;s/,paid,/,pending,/&quot; warehouse/seeds/raw_bookings.csv &gt; b.csv &amp;&amp; mv b.csv warehouse/seeds/raw_bookings.csv
+mkdir -p site/releases/1.4.0
+(cd warehouse &amp;&amp; STAYS_DB=&quot;$DEPLOY_DIR/releases/1.4.0/stays.duckdb&quot; dbt build --target prod)
+</code></pre>
+<p>The last line of the output:</p>
+<pre><code>Done. PASS=21 WARN=0 ERROR=0 SKIP=0 NO-OP=0 REUSED=0 TOTAL=21
+</code></pre>
+<p>Everything is green. <code>pending</code> is an allowed status, so no data test complains. Now the smoke test:</p>
+<pre><code class="language-bash">python scripts/smoke_test.py site/releases/1.4.0/stays.duckdb
+</code></pre>
+<pre><code>0 cities, revenue 0.00
+smoke test failed: city_revenue is empty
+</code></pre>
+<p>It exits with code 1, so you do not switch. Readers still have the good file:</p>
+<pre><code class="language-bash">basename &quot;$(readlink site/current)&quot;
+python scripts/smoke_test.py site/current/stays.duckdb
+</code></pre>
+<pre><code>1.3.0
+4 cities, revenue 26428.00
+</code></pre>
+<h2>Switch and go back</h2>
+<p>Put the data back, build 1.4.0 again, test it, switch:</p>
+<pre><code class="language-bash">git restore warehouse/seeds
+(cd warehouse &amp;&amp; STAYS_DB=&quot;$DEPLOY_DIR/releases/1.4.0/stays.duckdb&quot; dbt build --target prod --quiet)
+python scripts/smoke_test.py site/releases/1.4.0/stays.duckdb
+ln -sfn &quot;$DEPLOY_DIR/releases/1.4.0&quot; site/current
+basename &quot;$(readlink site/current)&quot;
+</code></pre>
+<pre><code>4 cities, revenue 26428.00
+1.4.0
+</code></pre>
+<p>Going back is the same command with the old version. Nothing is built:</p>
+<pre><code class="language-bash">ln -sfn &quot;$DEPLOY_DIR/releases/1.3.0&quot; site/current
+basename &quot;$(readlink site/current)&quot;
+</code></pre>
+<pre><code>1.3.0
+</code></pre>
+<p>The switch takes a very short moment, but it may not be one single step. On a Mac, <code>ln -f</code> removes the old link and then makes the new one. A reader who opens the file exactly in between gets an error.</p>
+<h2>Run it twice</h2>
+<p>A deploy gets repeated: the network drops, or someone presses <strong>Re-run</strong>. A second run of the same version must work and give the same result. So the script empties the release folder before it builds:</p>
+<pre><code class="language-bash">rm -rf &quot;$release&quot;
+mkdir -p &quot;$release&quot;
+</code></pre>
+<p>This has a limit. If that version is the one behind <code>current</code>, <code>rm -rf</code> deletes the file that readers are using. A build that then fails leaves them with a broken file. The promise &ldquo;readers notice nothing&rdquo; holds for a <strong>new</strong> version. Give every change a new version number, and do not rebuild the live one.</p>
+<h2>A script must stop at the first failure</h2>
+<p>A shell script runs the next line even when the line before failed. So a script can fail its smoke test and still switch. This line changes that:</p>
+<pre><code class="language-bash">set -euo pipefail
+</code></pre>
+<ul>
+<li><code>-e</code> stops the script at the first command that fails.</li>
+<li><code>-u</code> stops it when a variable is not set, such as a missing <code>VERSION</code>.</li>
+<li><code>-o pipefail</code> makes a pipe fail when any command in it fails.</li>
+</ul>
+<h2>For the exercise</h2>
+<p>The script calls <code>dbt</code> and <code>python</code> from the course&rsquo;s environment. Run <code>source .venv/bin/activate</code> in the course folder before you try it.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li>Moving the link first and building after. Readers see a half built file.</li>
+<li>Forgetting <code>set -euo pipefail</code>, so a failed test does not stop the switch.</li>
+<li>Thinking that green data tests are enough. They did not see the empty revenue.</li>
+<li><code>ln -sf</code> without <code>-n</code>.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>
