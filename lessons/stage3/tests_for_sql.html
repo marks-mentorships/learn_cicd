@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Test SQL, and choose which tests run</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Test SQL, and choose which tests run</h1>
+<p>SQL can run without any error and still give a wrong number. Linh, Hoa and Bao ask for revenue. One of them counts pending bookings and one does not. Is it 150 or 220?</p>
+<p>A test writes the answer down, so the argument happens once.</p>
+<h2>A tiny table with a known answer</h2>
+<p>Do not test on the 400 real bookings. Make a table so small that you can add it up in your head:</p>
+<table>
+<thead>
+<tr>
+<th>amount</th>
+<th>status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>100</td>
+<td>paid</td>
+</tr>
+<tr>
+<td>50</td>
+<td>paid</td>
+</tr>
+<tr>
+<td>70</td>
+<td>pending</td>
+</tr>
+</tbody>
+</table>
+<p>Only paid bookings count, so the answer is 150. You decided that before running any code.</p>
+<p><img alt="A table with three bookings, paid 100, paid 50 and pending 70, goes into the query, and one number comes out, 150. A crossed out 220 is the answer of a query that also counts pending rows." src="../../images/stage3/tests_for_sql/revenue_150.png" /></p>
+<h2>A fresh database for each test</h2>
+<p><strong>DuckDB</strong> is a database that runs inside Python. <code>duckdb.connect()</code> with no file name makes one in memory. It is gone when the connection closes.</p>
+<p>A pytest <strong>fixture</strong> is a function that prepares something a test needs. A test gets it by naming it as an argument.</p>
+<p>Build the lab, from the course folder:</p>
+<pre><code class="language-bash">source .venv/bin/activate
+uv run cicd-lab query_test
+cd playground/query_test
+</code></pre>
+<p>Save this as <code>tests/test_total.py</code>:</p>
+<pre><code class="language-python">import duckdb
+import pytest
+
+TOTAL_PAID = &quot;&quot;&quot;
+select sum(amount) as revenue
+from bookings
+where status = 'paid'
+&quot;&quot;&quot;
+
+
+@pytest.fixture
+def con():
+    con = duckdb.connect()  # in memory, gone after the test
+    con.execute(&quot;create table bookings (amount integer, status text)&quot;)
+    yield con
+    con.close()
+
+
+def test_total_paid(con):
+    con.execute(
+        &quot;&quot;&quot;
+        insert into bookings values
+            (100, 'paid'),
+            (50, 'paid'),
+            (70, 'pending')
+        &quot;&quot;&quot;
+    )
+    assert con.execute(TOTAL_PAID).fetchall() == [(150,)]
+
+
+def test_each_test_gets_an_empty_table(con):
+    assert con.execute(&quot;select count(*) from bookings&quot;).fetchall() == [(0,)]
+    assert con.execute(TOTAL_PAID).fetchall() == [(None,)]
+</code></pre>
+<ul>
+<li>The code before <code>yield</code> runs before the test. The test receives <code>con</code>.</li>
+<li>The code after <code>yield</code> runs after the test and closes the database.</li>
+<li>Each test gets its own new table. Rows from one test never reach another.</li>
+<li><code>fetchall()</code> returns a list of rows. Each row is a tuple, so one number looks like <code>(150,)</code>.</li>
+</ul>
+<pre><code class="language-bash">pytest -v tests/test_total.py
+</code></pre>
+<p>The header lines are cut here:</p>
+<pre><code>tests/test_total.py::test_total_paid PASSED                              [ 50%]
+tests/test_total.py::test_each_test_gets_an_empty_table PASSED           [100%]
+
+============================== 2 passed in 0.18s ===============================
+</code></pre>
+<h2>Include the row that must not count</h2>
+<p>The pending row is the important one. Without it, a query that counts everything also returns 150.</p>
+<p>Break the query. Change <code>where status = 'paid'</code> to <code>where status in ('paid', 'pending')</code> and run <code>pytest -q tests/test_total.py</code>:</p>
+<pre><code>&gt;       assert con.execute(TOTAL_PAID).fetchall() == [(150,)]
+E       assert [(220,)] == [(150,)]
+</code></pre>
+<pre><code>FAILED tests/test_total.py::test_total_paid - assert [(220,)] == [(150,)]
+1 failed, 1 passed in 0.11s
+</code></pre>
+<p>Choose rows so that each likely mistake gives a different number.</p>
+<h2>Markers: name a group of tests</h2>
+<p>Some tests are slow, for example one that reads every booking. You do not want to wait for it after each small edit.</p>
+<p>A <strong>marker</strong> is a label on a test. You put it above the function:</p>
+<pre><code class="language-python">import pytest
+
+
+@pytest.mark.slow
+def test_reads_every_booking():
+    with open(&quot;warehouse/seeds/raw_bookings.csv&quot;) as f:
+        assert len(f.readlines()) == 401
+</code></pre>
+<p><code>-m</code> selects tests by marker:</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What runs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pytest -m slow</code></td>
+<td>only tests marked <code>slow</code></td>
+</tr>
+<tr>
+<td><code>pytest -m "not slow"</code></td>
+<td>all the others</td>
+</tr>
+</tbody>
+</table>
+<p>A lab with that file in <code>tests/test_slow.py</code>:</p>
+<pre><code class="language-bash">cd ../..
+uv run cicd-lab test_markers --variant slow_tests
+cd playground/test_markers
+pytest -q -m slow
+</code></pre>
+<p>The new marker is not registered yet, so pytest warns. The path is shortened here:</p>
+<pre><code>  .../tests/test_slow.py:4: PytestUnknownMarkWarning: Unknown pytest.mark.slow - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+</code></pre>
+<pre><code>1 passed, 2 deselected, 1 warning in 0.02s
+</code></pre>
+<p><strong>Deselected</strong> means pytest found the test and left it out.</p>
+<h2><code>addopts</code> and <code>--strict-markers</code></h2>
+<p>The settings for pytest are in <code>pyproject.toml</code>, under <code>[tool.pytest.ini_options]</code>:</p>
+<pre><code class="language-toml">[tool.pytest.ini_options]
+testpaths = [&quot;tests&quot;]
+pythonpath = [&quot;.&quot;]
+markers = [&quot;slow: reads every booking, runs on main only&quot;]
+addopts = [&quot;--strict-markers&quot;, &quot;-m&quot;, &quot;not slow&quot;]
+</code></pre>
+<ul>
+<li><code>markers</code> registers each marker name, with a short description after the colon.</li>
+<li><code>addopts</code> holds options that pytest adds to every run. Each word is its own item in the list.</li>
+<li><code>--strict-markers</code> turns an unregistered marker into an error.</li>
+</ul>
+<p>Add the last two lines to the lab&rsquo;s <code>pyproject.toml</code>. Now a plain run skips the slow test:</p>
+<pre><code>$ pytest -q
+..                                                                       [100%]
+2 passed, 1 deselected in 0.01s
+</code></pre>
+<p>An <code>-m</code> that you type wins over the one in <code>addopts</code>:</p>
+<pre><code>$ pytest -q -m slow
+.                                                                        [100%]
+1 passed, 2 deselected in 0.01s
+</code></pre>
+<p>Why be strict? Suppose someone types <code>@pytest.mark.slwo</code>. Without <code>--strict-markers</code>, pytest only warns. The test runs in the quick run, and <code>-m slow</code> never picks it. A warning is easy to miss, because the run stays green. With <code>--strict-markers</code>:</p>
+<pre><code>==================================== ERRORS ====================================
+_____________________ ERROR collecting tests/test_typo.py ______________________
+'slwo' not found in `markers` configuration option
+=========================== short test summary info ============================
+ERROR tests/test_typo.py - Failed: 'slwo' not found in `markers` configuratio...
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 deselected, 1 error in 0.08s
+</code></pre>
+<p><strong>Collecting</strong> is the first step, where pytest reads the files and lists the tests. An error there stops the whole run.</p>
+<h2>Exit codes</h2>
+<p>A check in CI reads only the <strong>exit code</strong>. 0 is green, anything else is red.</p>
+<table>
+<thead>
+<tr>
+<th>Exit code</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>all tests that ran passed</td>
+</tr>
+<tr>
+<td>1</td>
+<td>at least one test failed</td>
+</tr>
+<tr>
+<td>2</td>
+<td>the run was interrupted, for example by the collection error above</td>
+</tr>
+<tr>
+<td>4</td>
+<td>wrong usage, for example a file that does not exist</td>
+</tr>
+<tr>
+<td>5</td>
+<td>no tests ran</td>
+</tr>
+</tbody>
+</table>
+<p>Exit code 5 protects you. If a wrong folder name or marker leaves nothing to run, the check is red, not green:</p>
+<pre><code>$ pytest -q -m nothing
+
+3 deselected in 0.01s
+$ echo $?
+5
+</code></pre>
+<p><code>echo $?</code> prints the exit code of the command before it.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li>No row that should be left out. The test then cannot catch a wrong filter.</li>
+<li>Only one row per group. A sum and a largest value are then the same number.</li>
+<li>Writing <code>addopts</code> as <code>["-m not slow"]</code>. Keep <code>"-m"</code> and <code>"not slow"</code> as two items.</li>
+<li>Using a marker without registering it.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>

@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Tests that can fail</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Tests that can fail</h1>
+<p>A linter reads your code. It does not run it, so it cannot know that 12 January to 17 January is 5 nights. A <strong>test</strong> runs the code and compares the result with an answer you already know.</p>
+<p>A test that passes proves little by itself. It is useful only if it <strong>fails when the code is wrong</strong>.</p>
+<p>The examples run in a lab copy of the practice repo. From the course folder:</p>
+<pre><code class="language-bash">source .venv/bin/activate
+uv run cicd-lab write_tests
+cd playground/write_tests
+</code></pre>
+<p><code>cicd-lab</code> rebuilds this folder each time you run it. Use it for experiments only.</p>
+<h2>Anatomy of a test</h2>
+<p>The function under test is in <code>stays/clean.py</code>:</p>
+<pre><code class="language-python">def count_nights(check_in: date, check_out: date) -&gt; int:
+    &quot;&quot;&quot;Count the nights between two dates. Check-out must be later.&quot;&quot;&quot;
+    nights = (check_out - check_in).days
+    if nights &lt; 1:
+        raise ValueError(&quot;check_out must be after check_in&quot;)
+    return nights
+</code></pre>
+<p>A test has three parts: <strong>prepare</strong> the input, <strong>call</strong> the code, <strong>compare</strong> the result.</p>
+<pre><code class="language-python">def test_booking_44():
+    check_in, check_out = date(2020, 1, 12), date(2020, 1, 17)  # prepare
+    nights = count_nights(check_in, check_out)                  # call
+    assert nights == 5                                          # compare
+</code></pre>
+<ul>
+<li>pytest runs functions whose names start with <code>test_</code>, in files whose names start with <code>test_</code>.</li>
+<li><code>assert</code> passes when the expression after it is true. When it is false, the test fails.</li>
+</ul>
+<h2>Weak tests</h2>
+<p>Here are two tests for booking 44. Put them in a new file, <code>tests/test_demo.py</code>:</p>
+<pre><code class="language-python">from datetime import date
+
+from stays.clean import count_nights
+
+
+def test_weak():
+    assert count_nights(date(2020, 1, 12), date(2020, 1, 17)) &gt; 0
+
+
+def test_sharp():
+    assert count_nights(date(2020, 1, 12), date(2020, 1, 17)) == 5
+</code></pre>
+<pre><code class="language-bash">pytest -q tests/test_demo.py
+</code></pre>
+<pre><code>..                                                                       [100%]
+2 passed in 0.01s
+</code></pre>
+<p>Each dot is one passed test. <code>-q</code> means quiet: less text.</p>
+<p>Both are green, so you cannot tell them apart yet. Now break the code on purpose. In <code>stays/clean.py</code>, add <code>+ 1</code> to the line that counts the nights:</p>
+<pre><code class="language-python">    nights = (check_out - check_in).days + 1
+</code></pre>
+<p>Run the same command:</p>
+<pre><code>.F                                                                       [100%]
+=================================== FAILURES ===================================
+__________________________________ test_sharp __________________________________
+
+    def test_sharp():
+&gt;       assert count_nights(date(2020, 1, 12), date(2020, 1, 17)) == 5
+E       assert 6 == 5
+E        +  where 6 = count_nights(datetime.date(2020, 1, 12), datetime.date(2020, 1, 17))
+E        +    where datetime.date(2020, 1, 12) = date(2020, 1, 12)
+E        +    and   datetime.date(2020, 1, 17) = date(2020, 1, 17)
+
+tests/test_demo.py:11: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_demo.py::test_sharp - assert 6 == 5
+1 failed, 1 passed in 0.03s
+</code></pre>
+<p><code>test_weak</code> still passes: 6 is more than 0. So are 100 and every other wrong answer above 0. <code>assert result</code> is just as weak, because every number except 0 counts as true.</p>
+<p>Read a failure from the lines that start with <code>E</code>. Here: the code said 6, the test expected 5.</p>
+<p><img alt="One function, count_nights, has two bugs. The weak test is a net with big holes and both bugs fall through. The sharp tests are a fine net and catch both." src="../../images/stage3/tests_that_fail/two_nets.png" /></p>
+<p>The picture shows a second bug: the function accepts a check-out on the same day. <code>== 5</code> does not catch that one. You need a test that calls the function with that input, which is what <code>pytest.raises</code> is for.</p>
+<h2>Edge cases in data code</h2>
+<p>An <strong>edge case</strong> is an input at the border of what the code expects. Data is full of them.</p>
+<table>
+<thead>
+<tr>
+<th>Edge case</th>
+<th>Example call</th>
+<th>What this code does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>empty</td>
+<td><code>parse_price("")</code></td>
+<td><code>ValueError</code></td>
+</tr>
+<tr>
+<td>missing</td>
+<td><code>parse_price(None)</code></td>
+<td><code>AttributeError</code></td>
+</tr>
+<tr>
+<td>same day</td>
+<td><code>count_nights(date(2020, 1, 12), date(2020, 1, 12))</code></td>
+<td><code>ValueError</code></td>
+</tr>
+<tr>
+<td>wrong order</td>
+<td><code>count_nights(date(2020, 1, 17), date(2020, 1, 12))</code></td>
+<td><code>ValueError</code></td>
+</tr>
+<tr>
+<td>odd spelling</td>
+<td><code>clean_city("HANIO")</code></td>
+<td><code>'Hanoi'</code></td>
+</tr>
+<tr>
+<td>odd spelling</td>
+<td><code>parse_price("1,200")</code></td>
+<td><code>1.2</code></td>
+</tr>
+</tbody>
+</table>
+<p>The last row is a surprise. The function reads the comma as a decimal point, so one thousand two hundred becomes 1.2. Trying edge cases is how you find such things.</p>
+<h2><code>pytest.raises</code>: the code must refuse bad input</h2>
+<p>Some inputs must end in an error. A negative price is one. <code>pytest.raises</code> passes only if the code inside its block raises that error.</p>
+<pre><code class="language-python">import pytest
+
+from stays.clean import parse_price
+
+
+def test_negative_price_is_refused():
+    with pytest.raises(ValueError):
+        parse_price(&quot;-3&quot;)
+</code></pre>
+<p>If the code accepts <code>-3</code>, the test fails:</p>
+<pre><code>E       Failed: DID NOT RAISE ValueError
+</code></pre>
+<h2><code>parametrize</code>: one test, a table of cases</h2>
+<p>Do not copy a test four times to try four inputs. Write the inputs and expected outputs as a table. Put both tests in <code>tests/test_price.py</code>:</p>
+<pre><code class="language-python">import pytest
+
+from stays.clean import parse_price
+
+
+@pytest.mark.parametrize(
+    (&quot;raw&quot;, &quot;expected&quot;),
+    [
+        (&quot;12.5&quot;, 12.5),
+        (&quot;12,5&quot;, 12.5),
+        (&quot; 40 &quot;, 40.0),
+        (&quot;0&quot;, 0.0),
+    ],
+)
+def test_parse_price(raw, expected):
+    assert parse_price(raw) == expected
+
+
+def test_negative_price_is_refused():
+    with pytest.raises(ValueError):
+        parse_price(&quot;-3&quot;)
+</code></pre>
+<ul>
+<li><code>@pytest.mark.parametrize</code> sits right above the function.</li>
+<li>The first value names the arguments. The function takes the same names.</li>
+<li>Each pair in the list is one case. pytest runs the function once per case.</li>
+</ul>
+<pre><code class="language-bash">pytest -v tests/test_price.py
+</code></pre>
+<p><code>-v</code> means verbose: one line per test. The header lines are cut here.</p>
+<pre><code>tests/test_price.py::test_parse_price[12.5-12.5] PASSED                  [ 20%]
+tests/test_price.py::test_parse_price[12,5-12.5] PASSED                  [ 40%]
+tests/test_price.py::test_parse_price[ 40 -40.0] PASSED                  [ 60%]
+tests/test_price.py::test_parse_price[0-0.0] PASSED                      [ 80%]
+tests/test_price.py::test_negative_price_is_refused PASSED               [100%]
+
+============================== 5 passed in 0.16s ===============================
+</code></pre>
+<p>The part in <code>[ ]</code> shows the case. When one fails, you know which input did it.</p>
+<h2>Break it, run it, put it back</h2>
+<p>This is how you test a test:</p>
+<ol>
+<li>Break the code on purpose.</li>
+<li>Run the test. It must fail.</li>
+<li>Put the code back. The test must pass again.</li>
+</ol>
+<p>For example, change <code>if price &lt; 0:</code> to <code>if price &lt; -100:</code> in <code>parse_price</code> and run <code>pytest -q tests/test_price.py</code>:</p>
+<pre><code>FAILED tests/test_price.py::test_negative_price_is_refused - Failed: DID NOT ...
+1 failed, 4 passed in 0.04s
+</code></pre>
+<p>Then undo the change:</p>
+<pre><code class="language-bash">git restore stays/clean.py
+</code></pre>
+<p><code>git restore</code> throws away your edits to that file and brings back the committed version.</p>
+<p>The two exercises after this page do step 2 for you. The check runs your tests on the correct code, then on broken copies.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li><code>assert result</code> or <code>assert result &gt; 0</code>. Compare with the exact value.</li>
+<li>Testing only the normal input. The bugs sit at the edges.</li>
+<li>Putting two calls in one <code>pytest.raises</code> block. The block stops at the first error, so the second call never runs.</li>
+<li>Leaving the code broken after step 2.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>

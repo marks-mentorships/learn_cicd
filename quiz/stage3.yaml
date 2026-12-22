@@ -1,0 +1,113 @@
+topic: stage3
+questions:
+  - id: stage3_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "`count_nights` returns 6 for a booking that has 5 nights. What can catch this?"
+    options:
+      a: "`ruff check`, because the line has a `+ 1`"
+      b: "A test that compares the result with 5"
+      c: "`ruff format --check` on the whole file"
+      d: "`sqlfluff lint` on the models folder"
+    answer: b
+    explanation: |
+      A linter or formatter reads the code and does not run it. It cannot know the right number of nights. A test runs the function and compares the result with an answer you know.
+    related_item: tests_that_fail
+
+  - id: stage3_02
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Your new test is green. How do you find out whether it can catch a bug?"
+    options:
+      a: "Run it a second time and check that it is still green too"
+      b: "Run `ruff check` on the test file and read the output"
+      c: "Break the code on purpose and check that it turns red"
+      d: "Add `-v` so that pytest prints the name of each test"
+    answer: c
+    explanation: |
+      A test is useful only if it fails when the code is wrong. Break the code, run the test, then put the code back. `assert nights > 0` stays green with a wrong count.
+    related_item: write_tests
+
+  - id: stage3_03
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A same-day booking must be refused with `ValueError`. Which test checks that?"
+    options:
+      a: "Call it inside `with pytest.raises(ValueError):`"
+      b: "Call it and write `assert result == ValueError`"
+      c: "Call it and write `assert not result` on the next line"
+      d: "Call it with no `assert`, so the error shows"
+    answer: a
+    explanation: |
+      `pytest.raises(ValueError)` passes only if the code inside the block raises that error. Without it, the error makes the test fail. An `assert` after the call never runs when the call raises.
+    related_item: write_tests
+
+  - id: stage3_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A test has `@pytest.mark.parametrize` with 5 pairs in its list. What does pytest do?"
+    options:
+      a: "It runs the function once and passes it the whole list"
+      b: "It picks one pair at random on each run"
+      c: "It stops at the first pair that passes"
+      d: "It runs the function 5 times, one per pair"
+    answer: d
+    explanation: |
+      Each pair is one case with its own PASSED or FAILED line. When a case fails, its name shows which input did it.
+    related_item: parametrize
+
+  - id: stage3_05
+    difficulty: medium
+    type: multiple_choice
+    prompt: "You test a query that must count only paid bookings. Which rows belong in the tiny test table?"
+    options:
+      a: "One paid row, so the sum is easy to check"
+      b: "Two paid rows and one pending row"
+      c: "All 400 bookings from the seed file of the repo"
+      d: "Three paid rows with the same amount each"
+    answer: b
+    explanation: |
+      The pending row catches a missing filter. Two paid rows make a sum differ from the largest amount. With a tiny table you can work out the answer by hand.
+    related_item: query_test
+
+  - id: stage3_06
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A CI step runs `pytest -m nothing` and no test matches. What happens?"
+    options:
+      a: "Exit code 0, so the step is green"
+      b: "Exit code 1, the same as a test that ran and failed"
+      c: "Exit code 5, so the step is red"
+      d: "Exit code 4, the code for a missing test file"
+    answer: c
+    explanation: |
+      Exit code 0 means all tests passed, 1 means some failed, and 5 means no tests ran. Any code other than 0 turns the step red.
+    related_item: tests_for_sql
+
+  - id: stage3_07
+    difficulty: easy
+    type: multiple_choice
+    prompt: "`addopts` contains `-m \"not slow\"`. How do you run only the slow tests?"
+    options:
+      a: "`pytest -m slow`"
+      b: "`pytest --strict-markers`"
+      c: "`pytest -k not-slow`"
+      d: "You must first edit `pyproject.toml`"
+    answer: a
+    explanation: |
+      An `-m` typed on the command line wins over the one in `addopts`. So `-m slow` selects the slow tests.
+    related_item: test_markers
+
+  - id: stage3_08
+    difficulty: hard
+    type: multiple_choice
+    prompt: "What does `--strict-markers` do with a test marked `@pytest.mark.slwo`?"
+    options:
+      a: "It renames the marker to `slow` and runs the test"
+      b: "It skips that one test and prints a warning about it"
+      c: "It runs the test with the slow tests"
+      d: "It stops the run with an error"
+    answer: d
+    explanation: |
+      `slwo` is not in the `markers` list, so collection fails. Without the option, pytest only warns, and the slow test runs in the quick run.
+    related_item: test_markers
