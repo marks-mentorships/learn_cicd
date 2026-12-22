@@ -4334,7 +4334,7 @@ echo "deployed $VERSION"
 
 - first deploy: `DEPLOY_DIR="$PWD/site" VERSION=1.3.0 bash scripts/deploy.sh && test "$(basename "$(readlink site/current)")" = 1.3.0 && python scripts/smoke_test.py site/current/stays.duckdb` exits 0, output matches `4 cities`
 - same version again: `echo stale > site/current/stays.duckdb && ln -f site/current/stays.duckdb still_open.duckdb && DEPLOY_DIR="$PWD/site" VERSION=1.3.0 bash scripts/deploy.sh && test "$(basename "$(readlink site/current)")" = 1.3.0 && test ! -e site/current/1.3.0 && python scripts/smoke_test.py site/current/stays.duckdb` exits 0, output matches `4 cities`
-- the live file is replaced in one step: `grep -qx stale still_open.duckdb` exits 0. Before the second deploy, the check above also makes `still_open.duckdb`, a hard link to the live file. `cp` writes into that file, `mv` does not
+- the open file is not written into: `grep -qx stale still_open.duckdb` exits 0. Before the second deploy, the check above also makes `still_open.duckdb`, a hard link to the live file. `cp` writes into that file, `mv` does not
 - new version: `DEPLOY_DIR="$PWD/site" VERSION=1.4.0 bash scripts/deploy.sh && test "$(basename "$(readlink site/current)")" = 1.4.0` exits 0
 - a warehouse without revenue does not go live: `sed "s/,paid,/,pending,/" warehouse/seeds/raw_bookings.csv > b.csv && mv b.csv warehouse/seeds/raw_bookings.csv && ! DEPLOY_DIR="$PWD/site" VERSION=1.5.0 bash scripts/deploy.sh && test "$(basename "$(readlink site/current)")" = 1.4.0` exits 0, output matches `smoke test failed`
 - a failed redeploy keeps the live file: with the revenue gone, `! DEPLOY_DIR="$PWD/site" VERSION=1.4.0 bash scripts/deploy.sh && python scripts/smoke_test.py site/current/stays.duckdb` exits 0, output matches `4 cities`
@@ -4653,7 +4653,7 @@ jobs:
 - read-only: `permissions` equals `{'contents': 'read'}`
 - two Python versions: `jobs.test.strategy.matrix.python-version` equals `['3.12', '3.13']`
 - both versions finish: `jobs.test.strategy.fail-fast` equals `False`
-- setup-uv gets the version: job `test` has a step for `astral-sh/setup-uv` whose `with.python-version` matches `matrix\.python-version`
+- setup-uv gets the version: job `test` has a step for `astral-sh/setup-uv` whose `with.python-version` matches `^\$\{\{\s*matrix\.python-version\s*\}\}$`
 - clean repo is green: offline run, event `pull_request`: `lint` success, `test` success, `warehouse` success, `ci-ok` success; log of `warehouse` matches `ci\.city_revenue`
 - unused import is red: offline run, event `pull_request` on a fresh repo with `bad_python`: `lint` failure, `test` success, `warehouse` skipped, `ci-ok` failure
 - bad format is red: offline run, event `pull_request` on a fresh repo with `bad_format`: `lint` failure, `ci-ok` failure

@@ -61,9 +61,10 @@ def test_exercise(course, item):
 # answers that look right and are not: the solution with one change, and the check that must catch it
 WRONG = [
     ("ruff_fix", "if bookings is None:", "if not bookings:", "tests still pass"),
-    ("deploy_script", "mv ", "cp ", "the live file is replaced in one step"),
+    ("deploy_script", "mv ", "cp ", "the open file is not written into"),
     ("deploy_script", 'stays.duckdb"\nmkdir', 'stays.duckdb" && mkdir', "a failed redeploy keeps the live file"),
     ("cut_release", 'version="1.4.0"', 'version="1.3.1"', "right version"),
+    ("full_pipeline", "${{ matrix.python-version }}", "matrix.python-version", "setup-uv gets the version"),
     ("cut_release", "git tag -a", "true", "annotated tag"),
 ]
 

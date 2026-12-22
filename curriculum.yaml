@@ -360,7 +360,7 @@ stages:
         name: hook stops the bad commit
         cmd: bash try_hook.sh
         output: the hook stopped the commit
-        message: Install the hook before the commit.
+        message: The hook must stop the first commit, and then the script must commit the fixed file without an error.
       - type: command
         name: hook is installed
         cmd: grep -q pre-commit .git/hooks/pre-commit
@@ -1391,7 +1391,7 @@ stages:
         output: 4 cities
         message: The second deploy must replace the file in the release folder.
       - type: command
-        name: the live file is replaced in one step
+        name: the open file is not written into
         cmd: grep -qx stale still_open.duckdb
         message: A reader who has the old file open must keep the old file. mv replaces the file in one step. cp writes into it.
       - type: command
@@ -1510,7 +1510,8 @@ stages:
         name: setup-uv gets the version
         job: test
         uses: astral-sh/setup-uv
-        with: {python-version: matrix\.python-version}
+        with: {python-version: '^\$\{\{\s*matrix\.python-version\s*\}\}$'}
+        wants: "the value `matrix.python-version`, inside ${{ }}"
       - type: workflow
         name: clean repo is green
         event: pull_request
