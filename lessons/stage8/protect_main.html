@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Make the checks count</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Make the checks count</h1>
+<h2>A red check is only advice</h2>
+<p>Your workflow turns a pull request red. GitHub still shows the merge button. Anybody with write access can merge the change, or push to <code>main</code> with no pull request at all.</p>
+<p>A <strong>ruleset</strong> is a list of rules that GitHub enforces on branches or tags. A ruleset on <code>main</code> turns the advice into a gate.</p>
+<p>Rulesets work in public repositories on every plan. A private repository needs GitHub Pro, Team or Enterprise Cloud (GitHub&rsquo;s documentation, checked 2026-12-22).</p>
+<h2>The rules that matter here</h2>
+<table>
+<thead>
+<tr>
+<th>Rule type</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pull_request</code></td>
+<td>Changes reach the branch only through a pull request</td>
+</tr>
+<tr>
+<td><code>required_status_checks</code></td>
+<td>The named checks must be green before the merge</td>
+</tr>
+<tr>
+<td><code>non_fast_forward</code></td>
+<td>Blocks a force push, which rewrites history</td>
+</tr>
+<tr>
+<td><code>deletion</code></td>
+<td>Blocks deleting the branch</td>
+</tr>
+</tbody>
+</table>
+<p>GitHub reads rulesets as JSON. This course writes the same keys in YAML, because YAML allows comments.</p>
+<h2>A ruleset, key by key</h2>
+<p>This example is for another project. The next exercise needs other values.</p>
+<pre><code class="language-yaml">name: protect-release
+target: branch                    # or tag
+enforcement: active               # disabled means: saved, but not enforced
+conditions:
+  ref_name:
+    include: [&quot;refs/heads/release/*&quot;]   # which branches
+    exclude: []
+rules:
+  - type: deletion
+  - type: non_fast_forward
+  - type: pull_request
+    parameters:
+      required_approving_review_count: 2
+      dismiss_stale_reviews_on_push: false
+      require_code_owner_review: true
+      require_last_push_approval: false
+      required_review_thread_resolution: true
+  - type: required_status_checks
+    parameters:
+      strict_required_status_checks_policy: false
+      required_status_checks:
+        - context: build
+</code></pre>
+<ul>
+<li><code>include</code> takes branch patterns. <code>~DEFAULT_BRANCH</code> is a special value: the repository&rsquo;s default branch, here <code>main</code>.</li>
+<li><code>required_approving_review_count</code> is the number of approvals. You cannot approve your own pull request. If you work alone and require one approval, you cannot merge.</li>
+<li><code>dismiss_stale_reviews_on_push</code> removes approvals when new commits arrive. The reviewer approved the old code, not the new code.</li>
+<li>The other three pull request settings ask for a code owner&rsquo;s review, an approval from somebody other than the last pusher, and resolved comment threads.</li>
+<li><code>context</code> is the name of one check.</li>
+</ul>
+<p><img alt="main drawn as a castle whose gate has four locks, deletion, non_fast_forward, pull_request and required_status_checks, and a pull request holding two keys, one approval and a green ci-ok." src="../../images/stage8/protect_main/castle.png" /></p>
+<h2>Check names</h2>
+<p>A required check is matched by its <strong>name</strong>, as text.</p>
+<ul>
+<li>A job&rsquo;s check is named by the job&rsquo;s <code>name</code>. A job with no <code>name</code> uses its id, the key under <code>jobs:</code>.</li>
+<li>A matrix job has one check for each version, such as <code>test (3.12)</code> and <code>test (3.13)</code>. Add a version and the list in the ruleset is out of date.</li>
+<li>The workflow&rsquo;s name is not part of the check name. Two workflows with a job called <code>test</code> are easy to confuse. Keep job names unique.</li>
+</ul>
+<p>Copy the exact name from the checks list of a pull request.</p>
+<h2>Strict checks</h2>
+<p><code>strict_required_status_checks_policy: true</code> means the branch must contain the latest <code>main</code> before you can merge it.</p>
+<p>Without it, two pull requests can each be green alone and break <code>main</code> together. One renames a column. The other adds a query that uses the old name. The price: after somebody else merges, you update your branch and the checks run again.</p>
+<h2>Skipped is not the same as missing</h2>
+<table>
+<thead>
+<tr>
+<th>What happened</th>
+<th>What GitHub reports</th>
+<th>The pull request</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A job was skipped by <code>if:</code></td>
+<td>success</td>
+<td>can be merged</td>
+</tr>
+<tr>
+<td>A workflow was skipped by a path filter</td>
+<td>nothing, the check stays pending</td>
+<td>is blocked</td>
+</tr>
+</tbody>
+</table>
+<p>So a required check must not come from a workflow with a <code>paths:</code> filter. A change outside those paths waits forever.</p>
+<h2>One gate job</h2>
+<p>Do not require every job by name. Add one job that needs all the others, and require only that one.</p>
+<pre><code class="language-yaml">  ci-ok:
+    needs: [lint, test]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          test &quot;${{ needs.lint.result }}&quot; = success
+          test &quot;${{ needs.test.result }}&quot; = success
+</code></pre>
+<ul>
+<li><code>needs</code> waits for both jobs.</li>
+<li><code>if: always()</code> runs this job also when a needed job failed. Without it, a failed <code>lint</code> makes <code>ci-ok</code> <strong>skipped</strong>, and skipped counts as success. The gate would open exactly when it should stay shut.</li>
+<li><code>needs.lint.result</code> is <code>success</code>, <code>failure</code>, <code>cancelled</code> or <code>skipped</code>.</li>
+<li><code>test A = B</code> ends with exit code 0 when the texts are equal and 1 when they differ. GitHub stops a step at the first failing line.</li>
+</ul>
+<p>You can see the two exit codes in any terminal:</p>
+<pre><code class="language-bash">test failure = success; echo $?
+test success = success; echo $?
+</code></pre>
+<pre><code>1
+0
+</code></pre>
+<p>A new job is not covered until you add it to <code>needs</code> and add its <code>test</code> line.</p>
+<h2>Where to set it</h2>
+<p>In the repository on GitHub (from GitHub&rsquo;s documentation, checked 2026-12-22):</p>
+<ol>
+<li><strong>Settings</strong>, then <strong>Rulesets</strong> in the left sidebar.</li>
+<li><strong>New ruleset</strong>, then <strong>New branch ruleset</strong>.</li>
+<li>Fill in the form, then <strong>Create</strong>.</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>YAML key</th>
+<th>On the screen</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>Ruleset name</td>
+</tr>
+<tr>
+<td><code>enforcement</code></td>
+<td>Enforcement status: Active or Disabled</td>
+</tr>
+<tr>
+<td><code>conditions.ref_name</code></td>
+<td>Target branches, Add a target</td>
+</tr>
+<tr>
+<td><code>deletion</code></td>
+<td>Restrict deletions</td>
+</tr>
+<tr>
+<td><code>non_fast_forward</code></td>
+<td>Block force pushes</td>
+</tr>
+<tr>
+<td><code>pull_request</code></td>
+<td>Require a pull request before merging</td>
+</tr>
+<tr>
+<td><code>required_approving_review_count</code></td>
+<td>Required approvals</td>
+</tr>
+<tr>
+<td><code>dismiss_stale_reviews_on_push</code></td>
+<td>Dismiss stale pull request approvals when new commits are pushed</td>
+</tr>
+<tr>
+<td><code>required_status_checks</code></td>
+<td>Require status checks to pass before merging</td>
+</tr>
+<tr>
+<td><code>strict_required_status_checks_policy</code></td>
+<td>Require branches to be up to date before merging</td>
+</tr>
+</tbody>
+</table>
+<p><strong>New ruleset</strong> also has <strong>Import a ruleset</strong>, which reads a JSON file. This course does not test importing a hand-written file, so use the form.</p>
+<h2>See the workflow you will protect</h2>
+<p>From the course folder:</p>
+<pre><code class="language-bash">uv run cicd-lab main_ruleset
+cd playground/main_ruleset
+cat .github/workflows/ci.yml
+</code></pre>
+<p>It has three jobs: <code>lint</code>, <code>test</code> and the gate <code>ci-ok</code>. Your ruleset file is <code>ruleset.yml</code> in the same folder.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Leaving <code>enforcement: disabled</code>.</strong> The ruleset is saved and does nothing.</li>
+<li><strong>An empty <code>include</code>.</strong> The ruleset matches no branch.</li>
+<li><strong>Requiring the workflow&rsquo;s name.</strong> GitHub waits for a check that never comes.</li>
+<li><strong>A gate job without <code>if: always()</code>.</strong> It is skipped when it matters, and passes.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>

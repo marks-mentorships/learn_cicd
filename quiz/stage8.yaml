@@ -1,0 +1,113 @@
+topic: stage8
+questions:
+  - id: stage8_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A pull request has a red check. The repository has no ruleset or branch protection. What happens?"
+    options:
+      a: "GitHub hides the merge button until it is green"
+      b: "Anybody with write access can still merge it"
+      c: "GitHub closes the pull request after one day"
+      d: "Only the author of the change can merge the branch"
+    answer: b
+    explanation: |
+      Without a rule, a red check is only advice. A ruleset that requires the check turns it into a gate.
+    related_item: main_ruleset
+
+  - id: stage8_02
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A workflow named `CI` has a job with the id `test` and no `name`. Which check name do you require?"
+    options:
+      a: "`test`, the job's id"
+      b: "`CI`, the workflow's name"
+      c: "`ci.yml`, the file's name"
+      d: "`jobs.test`, the full YAML path"
+    answer: a
+    explanation: |
+      A check is named by the job's `name`, or by its id when it has no name. A matrix job has one check per version, such as `test (3.12)`.
+    related_item: main_ruleset
+
+  - id: stage8_03
+    difficulty: hard
+    type: multiple_choice
+    prompt: "A required check comes from a workflow with a `paths:` filter. A pull request changes no file in those paths. What happens?"
+    options:
+      a: "The check counts as passed, so you can merge it"
+      b: "The check fails, and the pull request turns red"
+      c: "The check stays pending and blocks the merge"
+      d: "GitHub runs the workflow anyway because it is required"
+    answer: c
+    explanation: |
+      A workflow skipped by a path filter never reports, so GitHub keeps waiting. A job skipped by `if:` is different: it reports success.
+    related_item: main_ruleset
+
+  - id: stage8_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Why does the gate job `ci-ok` have `if: always()`?"
+    options:
+      a: "So that it runs before the other jobs and can cancel them early"
+      b: "So that it can pass even when the tests are broken"
+      c: "So that GitHub runs it again on every new commit"
+      d: "So that a failed job cannot leave it skipped"
+    answer: d
+    explanation: |
+      Without it, a failed `needs` job makes `ci-ok` skipped, and a skipped job counts as success. With it, the job runs and checks each result.
+    related_item: main_ruleset
+
+  - id: stage8_05
+    difficulty: easy
+    type: multiple_choice
+    prompt: "The version is 2.4.1. A column that a dashboard reads is renamed. What is the next version?"
+    options:
+      a: "2.4.2"
+      b: "2.5.0"
+      c: "3.0.0"
+      d: "2.4.1.1"
+    answer: c
+    explanation: |
+      Readers must change something, so this is a major release. The numbers to the right go back to 0.
+    related_item: cut_release
+
+  - id: stage8_06
+    difficulty: medium
+    type: multiple_choice
+    prompt: "You tag a commit with `git tag -a v1.3.0`, then make two more commits on `main`. Where is the tag?"
+    options:
+      a: "On the same commit as before"
+      b: "On the newest commit, because tags follow `main`"
+      c: "On the first of the two new commits"
+      d: "Nowhere, because a new commit removes it"
+    answer: a
+    explanation: |
+      A branch moves with each new commit. A tag stays on the commit it marks.
+    related_item: cut_release
+
+  - id: stage8_07
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Why does the release workflow compare the tag with the version in `pyproject.toml`?"
+    options:
+      a: "Because GitHub refuses any tag that is not in that file"
+      b: "So that a mistyped tag is not published"
+      c: "So that the workflow can write the new version into the file"
+      d: "Because `uv sync` needs a tag before it can run"
+    answer: b
+    explanation: |
+      A tag is text that somebody typed. If it disagrees with the version in the code, the release has the wrong name, so the step fails before publishing.
+    related_item: release_workflow
+
+  - id: stage8_08
+    difficulty: easy
+    type: multiple_choice
+    prompt: "Which permission does a workflow need to create a release with `gh release create`?"
+    options:
+      a: "`contents: read`"
+      b: "`pull-requests: write`"
+      c: "`actions: write`"
+      d: "`contents: write`"
+    answer: d
+    explanation: |
+      A release is written to the repository, so the token needs `contents: write`.
+    related_item: release_workflow

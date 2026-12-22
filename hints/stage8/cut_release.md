@@ -1,6 +1,6 @@
 ## Hint 1
 
-The news is a new model and a faster build. Nobody has to change anything. That is the middle number.
+Read the news under `## Unreleased`. Must a reader of the tables change anything? Is something new, or only fixed?
 
 ## Hint 2
 

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Versions, tags and releases</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Versions, tags and releases</h1>
+<p>A <strong>release</strong> is a named point in your repo: &ldquo;this is what runs, and this is what changed&rdquo;. The people who read your tables can then say which version they see.</p>
+<h2>Major, minor, patch</h2>
+<p>A <strong>semantic version</strong> has three numbers: <code>MAJOR.MINOR.PATCH</code>. Ask one question: what must a reader of the tables do?</p>
+<table>
+<thead>
+<tr>
+<th>Raise</th>
+<th>When</th>
+<th>Example in a data repo</th>
+<th>From 1.3.0</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>major</td>
+<td>Readers must change something</td>
+<td>A column is renamed or removed</td>
+<td>2.0.0</td>
+</tr>
+<tr>
+<td>minor</td>
+<td>Something new, old things still work</td>
+<td>A new model</td>
+<td>the middle number goes up</td>
+</tr>
+<tr>
+<td>patch</td>
+<td>A fix, nothing new</td>
+<td>A typo in a city name</td>
+<td>1.3.1</td>
+</tr>
+</tbody>
+</table>
+<p>When a number goes up, the numbers to its right go back to 0.</p>
+<h2>The version is in one place</h2>
+<p>In <code>stays</code>, the version is in <code>pyproject.toml</code>. Build a lab copy of the repo from the course folder:</p>
+<pre><code class="language-bash">source .venv/bin/activate
+uv run cicd-lab release_workflow
+cd playground/release_workflow
+uv version
+uv version --short
+</code></pre>
+<pre><code>stays 1.3.0
+1.3.0
+</code></pre>
+<p><code>uv version &lt;number&gt;</code> sets a new one. Try a major release:</p>
+<pre><code class="language-bash">uv version 2.0.0
+git status --short
+</code></pre>
+<pre><code>Resolved 83 packages in 921ms
+Checked 81 packages in 15ms
+stays 1.3.0 =&gt; 2.0.0
+ M pyproject.toml
+ M uv.lock
+</code></pre>
+<p>Two files changed, because <code>uv.lock</code> records the project&rsquo;s version too. Commit both, or <code>uv sync --locked</code> fails in CI. Put them back before you go on:</p>
+<pre><code class="language-bash">git restore pyproject.toml uv.lock
+</code></pre>
+<h2>The changelog is for people</h2>
+<p><code>CHANGELOG.md</code> says what changed <strong>for the readers of the tables</strong>. It is not the list of commits. This is the top of the 1.3.0 changelog of <code>stays</code>:</p>
+<pre><code class="language-markdown">## 1.3.0
+
+- Add the `city_revenue` model.
+
+## 1.2.1
+
+- Fix the `Hanio` typo in listing cities.
+</code></pre>
+<p><code>city_revenue</code> was new and broke nothing, so 1.2.1 became 1.3.0.</p>
+<p>News that is not released yet goes under a heading <code>## Unreleased</code>. At release time you replace that heading with the new number.</p>
+<h2>A tag marks one commit</h2>
+<p>A <strong>branch</strong> moves: each new commit moves it forward. A <strong>tag</strong> stays on its commit.</p>
+<p>An <strong>annotated tag</strong> also stores who made it, when, and a message. Make it with <code>-a</code>, after the release commit:</p>
+<pre><code class="language-bash">git tag -a v1.3.0 -m &quot;Release 1.3.0&quot;
+git log --oneline --decorate
+git show v1.3.0 --no-patch
+</code></pre>
+<pre><code>74fc874 (HEAD -&gt; main, tag: v1.3.0) Start the stays repo
+tag v1.3.0
+Tagger: An &lt;an@example.com&gt;
+Date:   Tue Dec 22 20:31:28 2026 +0700
+
+Release 1.3.0
+
+commit 74fc874da81c8a7aa857b7604cbb033a95019ea2
+Author: An &lt;an@example.com&gt;
+Date:   Mon Jan 5 10:00:00 2026 +0000
+
+    Start the stays repo
+</code></pre>
+<p>Your hashes, name and dates differ. <code>git cat-file -t v1.3.0</code> prints <code>tag</code> for an annotated tag. For a tag made without <code>-a</code> it prints <code>commit</code>.</p>
+<p><strong>Pushing a branch does not push the tag.</strong> Push it by name:</p>
+<pre><code class="language-bash">git push origin main      # the commits, not the tag
+git push origin v1.3.0    # the tag
+</code></pre>
+<p>(The lab copy has no <code>origin</code>, so these two lines are for your own repo.)</p>
+<p>Do not move a tag that you pushed. Other people and tools already have it. If the release is wrong, fix it and release the next patch number.</p>
+<h2>A workflow that starts on a tag</h2>
+<pre><code class="language-yaml">on:
+  push:
+    tags: [&quot;v*&quot;]
+</code></pre>
+<p><code>v*</code> matches tags that begin with <code>v</code>. With only <code>tags</code> under <code>push</code>, a push to a branch does not start the workflow.</p>
+<p><img alt="A line of commits on main with flags v1.2.1 and v1.3.0, and an arrow from the second flag to release.yml and on to the release notes." src="../../images/stage8/versions_and_releases/two_flags.png" /></p>
+<h2>Check the tag before you publish</h2>
+<p>The tag is text that somebody typed. The version is in <code>pyproject.toml</code>. If they disagree, the release has the wrong name. In the lab:</p>
+<pre><code class="language-bash">GITHUB_REF_NAME=v1.3.0
+test &quot;$GITHUB_REF_NAME&quot; = &quot;v$(uv version --short)&quot;; echo $?
+GITHUB_REF_NAME=v2.0.0
+test &quot;$GITHUB_REF_NAME&quot; = &quot;v$(uv version --short)&quot;; echo $?
+</code></pre>
+<pre><code>0
+1
+</code></pre>
+<ul>
+<li>On GitHub, <code>GITHUB_REF_NAME</code> holds the tag name. You do not set it.</li>
+<li><code>$(...)</code> is replaced by the output of the command inside.</li>
+<li>Exit code 1 fails the step, and the steps after it do not run.</li>
+</ul>
+<h2>Create the release</h2>
+<p><code>gh release create</code> makes a release page on GitHub for a tag.</p>
+<pre><code class="language-yaml">- name: Create the release
+  env:
+    GH_TOKEN: ${{ github.token }}
+  run: gh release create &quot;$GITHUB_REF_NAME&quot; --verify-tag --generate-notes
+</code></pre>
+<ul>
+<li><code>GH_TOKEN</code> gives <code>gh</code> the token of this run.</li>
+<li><code>--verify-tag</code> stops if the tag does not exist in the repository on GitHub.</li>
+<li><code>--generate-notes</code> asks GitHub to write the title and notes itself. It does <strong>not</strong> read your <code>CHANGELOG.md</code>.</li>
+</ul>
+<p>Creating a release writes to the repository, so the workflow needs this permission:</p>
+<pre><code class="language-yaml">permissions:
+  contents: write
+</code></pre>
+<p>When you list permissions, every one you do not list is off.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Tagging before the commit.</strong> The tag points at the old version.</li>
+<li><strong>Forgetting <code>uv.lock</code>.</strong> <code>uv version</code> changes it, so commit it with <code>pyproject.toml</code>.</li>
+<li><strong>Expecting <code>git push</code> to send tags.</strong> Push the tag by name.</li>
+<li><strong>Forgetting <code>-a</code>.</strong> You get a plain tag with no author or message.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>
