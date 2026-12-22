@@ -73,7 +73,7 @@ questions:
   - id: stage3_06
     difficulty: medium
     type: multiple_choice
-    prompt: "A CI step runs `pytest -m nothing` and no test matches. What happens?"
+    prompt: "A CI step runs `pytest -k nothing`, and no test has `nothing` in its name. What happens?"
     options:
       a: "Exit code 0, so the step is green"
       b: "Exit code 1, the same as a test that ran and failed"

@@ -46,7 +46,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <p>A <strong>tag</strong> is a fixed name for one version. A branch such as <code>main</code> moves whenever somebody pushes to it, so two people with the same config could run different checks. To <strong>pin</strong> is to write the exact version.</p>
 <p>Each project names its tags its own way. ruff-pre-commit writes <code>v0.17.8</code>. sqlfluff writes <code>4.6.1</code>, with no <code>v</code>. Check the project&rsquo;s tag list.</p>
 <p><img alt="A pre-commit config with three repo blocks, each rev pointing to a tag in that project's tag list: v6.0.0, v0.17.8 and 4.6.1." src="../../images/stage2/hook_repos/rev_to_tag.png" /></p>
-<p>With <code>rev: v4.6.1</code> for sqlfluff, the run ends with:</p>
+<p>With <code>rev: v4.6.1</code> for sqlfluff, the run stops with an error. It contains this line:</p>
 <pre><code>error: pathspec 'v4.6.1' did not match any file(s) known to git
 </code></pre>
 <h2>The first run downloads</h2>

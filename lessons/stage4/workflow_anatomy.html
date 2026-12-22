@@ -150,7 +150,7 @@ cd playground/first_workflow
 <p>Read it from left to right: file, line 23, column 5, the message, and in brackets the rule that found it. The <code>^</code> marks the spot. The list of allowed keys is cut here.</p>
 <p>actionlint does not know every input of the newest action versions, so a typo under <code>with:</code> can slip through.</p>
 <h2>How this course checks your workflow</h2>
-<p>The course does not use GitHub. When you press <code>v</code>, it runs actionlint and then a small local runner. The runner starts each job in an empty folder. <code>actions/checkout</code> copies the practice repo into it, <code>run:</code> steps run in bash with the flags GitHub uses, and <code>setup-uv</code> does nothing because the tools are already installed. It knows only what this course uses. A real GitHub runner does more.</p>
+<p>The course does not use GitHub. When you press <code>v</code>, it runs actionlint and then a small local runner. The runner starts each job in an empty folder. <code>actions/checkout</code> copies the practice repo into it, <code>run:</code> steps run in bash with the flags GitHub uses, and <code>setup-uv</code> turns on the <code>uv</code> that you already have. Without that step <code>uv</code> is not found, and a bare <code>ruff</code> or <code>pytest</code> without <code>uv run</code> is not found either, as on GitHub. It knows only what this course uses. A real GitHub runner does more.</p>
 <h2>Common mistakes</h2>
 <ul>
 <li>No checkout step. <code>uv sync --locked</code> then has no <code>pyproject.toml</code> to read.</li>

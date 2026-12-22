@@ -138,7 +138,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 ============================== 2 passed in 0.01s ===============================
 </code></pre>
 <p>uv may download that Python first. It also rebuilds <code>.venv</code> for that version.</p>
-<p>The offline runner repeats the job once per value, but it does <strong>not</strong> switch Python. Only GitHub shows you the three versions for real.</p>
+<p>The offline runner repeats the job once per value, but it does <strong>not</strong> switch Python. Only GitHub tests every version for real.</p>
 <h2>Quote the versions</h2>
 <p>YAML reads a bare <code>3.10</code> as a number, and the number 3.10 is 3.1. Python&rsquo;s YAML reader shows it:</p>
 <pre><code class="language-bash">python -c 'import yaml; print(yaml.safe_load(&quot;python-version: [3.9, 3.10, 3.11]&quot;))'

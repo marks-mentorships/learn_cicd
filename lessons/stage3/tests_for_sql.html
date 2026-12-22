@@ -206,7 +206,7 @@ ERROR tests/test_typo.py - Failed: 'slwo' not found in `markers` configuratio...
 </tr>
 <tr>
 <td>4</td>
-<td>wrong usage, for example a file that does not exist</td>
+<td>wrong usage, for example a file that does not exist, or with <code>--strict-markers</code> an unknown name after <code>-m</code></td>
 </tr>
 <tr>
 <td>5</td>
@@ -214,8 +214,8 @@ ERROR tests/test_typo.py - Failed: 'slwo' not found in `markers` configuratio...
 </tr>
 </tbody>
 </table>
-<p>Exit code 5 protects you. If a wrong folder name or marker leaves nothing to run, the check is red, not green:</p>
-<pre><code>$ pytest -q -m nothing
+<p>Exit code 5 protects you. If a typo in your selection leaves nothing to run, the check is red, not green. <code>-k</code> selects tests by name:</p>
+<pre><code>$ pytest -q -k nothing
 
 3 deselected in 0.01s
 $ echo $?

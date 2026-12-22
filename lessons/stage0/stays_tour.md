@@ -150,7 +150,7 @@ Your number is the one next to `installed`. dbt may also print a notice that dbt
 
 - **`command not found: ruff`.** The course's tools are off. Run `source .venv/bin/activate` from the course folder.
 - **Editing inside `playground/`.** The next `cicd-lab` deletes your edit.
-- **Running `cicd-lab` from inside `playground/`.** `uv` then uses the copy's own project and says `Failed to spawn: cicd-lab`. Go back to the course folder first: `cd ~/learn_cicd`.
+- **Running `cicd-lab` from inside `playground/`.** `uv` then installs the copy's own project first. After that it says `Failed to spawn: cicd-lab`, or it rebuilds the folder you are standing in. Go back to the course folder first: `cd ~/learn_cicd`.
 - **Reading `echo $?` too late.** It shows the last command only. A second `echo $?` shows the result of the first `echo`.
 
 Press `n` and do the exercise.

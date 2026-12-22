@@ -205,13 +205,13 @@ A check in CI reads only the **exit code**. 0 is green, anything else is red.
 | 0 | all tests that ran passed |
 | 1 | at least one test failed |
 | 2 | the run was interrupted, for example by the collection error above |
-| 4 | wrong usage, for example a file that does not exist |
+| 4 | wrong usage, for example a file that does not exist, or with `--strict-markers` an unknown name after `-m` |
 | 5 | no tests ran |
 
-Exit code 5 protects you. If a wrong folder name or marker leaves nothing to run, the check is red, not green:
+Exit code 5 protects you. If a typo in your selection leaves nothing to run, the check is red, not green. `-k` selects tests by name:
 
 ```
-$ pytest -q -m nothing
+$ pytest -q -k nothing
 
 3 deselected in 0.01s
 $ echo $?

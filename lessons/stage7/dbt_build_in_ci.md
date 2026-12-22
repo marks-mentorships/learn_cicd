@@ -94,8 +94,9 @@ A data test is about rows. A **unit test** is about code: it gives the code a ma
 
 ## dbt build
 
+Run it in the folder that holds `dbt_project.yml`, here `warehouse/`:
+
 ```bash
-cd warehouse
 dbt build
 ```
 

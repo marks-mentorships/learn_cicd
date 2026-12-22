@@ -43,7 +43,7 @@ Each project names its tags its own way. ruff-pre-commit writes `v0.17.8`. sqlfl
 
 ![A pre-commit config with three repo blocks, each rev pointing to a tag in that project's tag list: v6.0.0, v0.17.8 and 4.6.1.](../../images/stage2/hook_repos/rev_to_tag.png)
 
-With `rev: v4.6.1` for sqlfluff, the run ends with:
+With `rev: v4.6.1` for sqlfluff, the run stops with an error. It contains this line:
 
 ```
 error: pathspec 'v4.6.1' did not match any file(s) known to git

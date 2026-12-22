@@ -122,7 +122,7 @@ platform darwin -- Python 3.12.14, pytest-9.2.0, pluggy-1.7.0
 
 uv may download that Python first. It also rebuilds `.venv` for that version.
 
-The offline runner repeats the job once per value, but it does **not** switch Python. Only GitHub shows you the three versions for real.
+The offline runner repeats the job once per value, but it does **not** switch Python. Only GitHub tests every version for real.
 
 ## Quote the versions
 

@@ -100,8 +100,8 @@ dbt build
 </code></pre>
 <p>A data test is about rows. A <strong>unit test</strong> is about code: it gives the code a made-up input and compares the output. You wrote unit tests with pytest earlier. dbt has unit tests too, but this course does not use them.</p>
 <h2>dbt build</h2>
-<pre><code class="language-bash">cd warehouse
-dbt build
+<p>Run it in the folder that holds <code>dbt_project.yml</code>, here <code>warehouse/</code>:</p>
+<pre><code class="language-bash">dbt build
 </code></pre>
 <p><code>dbt build</code> loads seeds, builds models and runs tests, in the order set by <code>ref</code>. When a test fails, dbt skips everything that depends on the tested model.</p>
 <p><img alt="dbt build goes from left to right: the test on stg_listings fails on Sapa Town, so fct_bookings and city_revenue are skipped." src="../../images/stage7/dbt_build_in_ci/skip_after_fail.png" /></p>

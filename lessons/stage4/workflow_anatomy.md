@@ -151,7 +151,7 @@ actionlint does not know every input of the newest action versions, so a typo un
 
 ## How this course checks your workflow
 
-The course does not use GitHub. When you press `v`, it runs actionlint and then a small local runner. The runner starts each job in an empty folder. `actions/checkout` copies the practice repo into it, `run:` steps run in bash with the flags GitHub uses, and `setup-uv` does nothing because the tools are already installed. It knows only what this course uses. A real GitHub runner does more.
+The course does not use GitHub. When you press `v`, it runs actionlint and then a small local runner. The runner starts each job in an empty folder. `actions/checkout` copies the practice repo into it, `run:` steps run in bash with the flags GitHub uses, and `setup-uv` turns on the `uv` that you already have. Without that step `uv` is not found, and a bare `ruff` or `pytest` without `uv run` is not found either, as on GitHub. It knows only what this course uses. A real GitHub runner does more.
 
 ## Common mistakes
 
