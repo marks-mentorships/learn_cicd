@@ -1,0 +1,1438 @@
+# Every lesson and exercise in the cicd-learn course. See CLAUDE.md for the format and SPEC.md for the design.
+# Never rename an id: progress.txt stores it.
+
+# What the learner's computer needs. Stage 6 also needs Docker and act; its verifier says so, and it can be skipped.
+requires:
+  python: "3.12"
+  uv: true
+  commands: [git, bash]
+
+stages:
+- id: stage_0_setup
+  title: Stage 0 — Setup and orientation
+  items:
+  - id: welcome
+    title: Why data repos need automated checks
+    type: lesson
+    file: lessons/stage0/welcome.html
+  - id: stays_tour
+    title: The practice repo and your tools
+    type: lesson
+    file: lessons/stage0/stays_tour.html
+  - id: ready_check
+    title: Check your tools
+    type: exercise
+    lesson: lessons/stage0/stays_tour.html
+    exercise: exercises/stage0/ready_check.yml
+    original: originals/stage0/ready_check.yml
+    hints: hints/stage0/ready_check.md
+    verifier: repo
+    repo_checks:
+      target: answers.yml
+      rules:
+      - type: answers
+        name: versions
+        versions: [ruff, sqlfluff, pytest, pre-commit, dbt, actionlint]
+  - id: exit_codes
+    title: Read the exit codes
+    type: exercise
+    lesson: lessons/stage0/stays_tour.html
+    exercise: exercises/stage0/exit_codes.yml
+    original: originals/stage0/exit_codes.yml
+    hints: hints/stage0/exit_codes.md
+    verifier: repo
+    repo_checks:
+      target: answers.yml
+      variants: [bad_python, bad_city]
+      rules:
+      - type: answers
+        name: exit codes
+        expected: {ruff: 1, pytest: 0, sqlfluff: 0, dbt: 1, blocks_merge: [ruff, dbt]}
+    quiz: quiz/stage0.yaml
+- id: stage_1_linting
+  title: Stage 1 — Linting Python and SQL
+  items:
+  - id: lint_python
+    title: 'Ruff: check and format'
+    type: lesson
+    file: lessons/stage1/lint_python.html
+  - id: ruff_fix
+    title: Clean a Python file
+    type: exercise
+    lesson: lessons/stage1/lint_python.html
+    exercise: exercises/stage1/ruff_fix.py
+    original: originals/stage1/ruff_fix.py
+    hints: hints/stage1/ruff_fix.md
+    verifier: repo
+    repo_checks:
+      target: stays/revenue.py
+      variants: [revenue_tests]
+      rules:
+      - type: command
+        name: ruff check
+        cmd: ruff check stays/revenue.py
+        message: Ruff still reports problems.
+      - type: command
+        name: ruff format
+        cmd: ruff format --check stays/revenue.py
+        message: Run ruff format on the file.
+      - type: command
+        name: tests still pass
+        cmd: pytest -q tests/test_revenue.py
+        message: The behaviour changed.
+      - type: text
+        name: no noqa
+        lacks: '#\s*noqa'
+        message: Fix the cause instead of silencing it.
+  - id: ruff_config
+    title: Choose the ruff rules
+    type: exercise
+    lesson: lessons/stage1/lint_python.html
+    exercise: exercises/stage1/ruff_config.toml
+    original: originals/stage1/ruff_config.toml
+    hints: hints/stage1/ruff_config.md
+    verifier: repo
+    repo_checks:
+      target: pyproject.toml
+      rules:
+      - type: data
+        name: line length
+        path: [tool, ruff, line-length]
+        equals: 88
+      - type: data
+        name: Python version
+        path: [tool, ruff, target-version]
+        equals: py312
+      - type: command
+        name: clean repo passes
+        cmd: ruff check .
+      - type: command
+        name: B rules are on
+        cmd: ruff check stays/probe.py --output-format concise
+        variant: lint_probe
+        exit: 1
+        output: B006
+        message: Rule family B should be on.
+      - type: command
+        name: I rules are on
+        cmd: ruff check stays/probe.py --output-format concise
+        variant: lint_probe
+        exit: 1
+        output: I001
+        message: Rule family I should be on.
+      - type: command
+        name: UP rules are on
+        cmd: ruff check stays/probe.py --output-format concise
+        variant: lint_probe
+        exit: 1
+        output: UP006
+        message: Rule family UP should be on.
+      - type: data
+        name: only these families
+        path: [tool, ruff, lint, select]
+        matches: ^\[('(E|F|I|B|UP)'(, )?){5}\]$
+      - type: command
+        name: long lines in tests
+        cmd: ruff check tests
+        variant: long_test
+        message: Files in tests/ may have long lines.
+      - type: data
+        name: nothing else ignored
+        path: [tool, ruff, lint, per-file-ignores]
+        matches: '^\{''[^'']*tests[^'']*'': \[''E501''\]\}$'
+  - id: lint_sql
+    title: 'SQLFluff: lint SQL that has Jinja in it'
+    type: lesson
+    file: lessons/stage1/lint_sql.html
+  - id: sqlfluff_config
+    title: Set up sqlfluff
+    type: exercise
+    lesson: lessons/stage1/lint_sql.html
+    exercise: exercises/stage1/sqlfluff_config.cfg
+    original: originals/stage1/sqlfluff_config.cfg
+    hints: hints/stage1/sqlfluff_config.md
+    verifier: repo
+    repo_checks:
+      target: .sqlfluff
+      rules:
+      - type: data
+        name: dialect
+        path: [sqlfluff, dialect]
+        equals: duckdb
+      - type: data
+        name: templater
+        path: [sqlfluff, templater]
+        equals: jinja
+      - type: data
+        name: line length
+        path: [sqlfluff, max_line_length]
+        equals: '88'
+      - type: data
+        name: dbt builtins
+        path: ['sqlfluff:templater:jinja', apply_dbt_builtins]
+        matches: (?i)^true$
+      - type: command
+        name: good models pass
+        cmd: sqlfluff lint warehouse/models
+      - type: command
+        name: upper-case keywords fail
+        cmd: sqlfluff lint warehouse/models/marts/extra.sql
+        variant: bad_sql
+        exit: 1
+        output: CP01.*lower
+  - id: sqlfluff_fix
+    title: Clean a dbt model
+    type: exercise
+    lesson: lessons/stage1/lint_sql.html
+    exercise: exercises/stage1/sqlfluff_fix.sql
+    original: originals/stage1/sqlfluff_fix.sql
+    hints: hints/stage1/sqlfluff_fix.md
+    verifier: repo
+    repo_checks:
+      target: warehouse/models/marts/monthly_revenue.sql
+      rules:
+      - type: command
+        name: sqlfluff lint
+        cmd: sqlfluff lint warehouse/models/marts/monthly_revenue.sql
+        message: sqlfluff still reports problems.
+      - type: text
+        name: nothing silenced
+        lacks: noqa
+        message: Fix the cause instead of silencing it.
+      - type: command
+        name: model builds
+        cmd: cd warehouse && dbt build --target prod --quiet --select +monthly_revenue
+      - type: query
+        name: same rows
+        db: warehouse/stays.duckdb
+        sql: select strftime(revenue_month, '%Y-%m'), paid_bookings, revenue from prod.monthly_revenue order by 1
+        expected: [[2020-01, 108, '9586.00'], [2020-02, 87, '8547.00'], [2020-03, 88, '8295.00']]
+    quiz: quiz/stage1.yaml
+- id: stage_2_pre_commit
+  title: Stage 2 — Pre-commit hooks
+  items:
+  - id: hook_basics
+    title: What a pre-commit hook does
+    type: lesson
+    file: lessons/stage2/hook_basics.html
+  - id: first_hooks
+    title: Write your first hooks
+    type: exercise
+    lesson: lessons/stage2/hook_basics.html
+    exercise: exercises/stage2/first_hooks.yaml
+    original: originals/stage2/first_hooks.yaml
+    hints: hints/stage2/first_hooks.md
+    verifier: repo
+    repo_checks:
+      target: .pre-commit-config.yaml
+      rules:
+      - type: command
+        name: config is valid
+        cmd: pre-commit validate-config
+      - type: data
+        name: ruff-check gets Python files
+        path: [repos, {repo: local}, hooks, {id: ruff-check}, types]
+        equals: [python]
+      - type: data
+        name: ruff-format gets Python files
+        path: [repos, {repo: local}, hooks, {id: ruff-format}, types]
+        equals: [python]
+      - type: command
+        name: clean repo passes
+        cmd: pre-commit run --all-files
+      - type: command
+        name: lint problem is caught
+        cmd: pre-commit run ruff-check --all-files
+        variant: bad_python
+        exit: 1
+        output: F401
+      - type: command
+        name: format problem is caught
+        cmd: pre-commit run ruff-format --all-files
+        variant: bad_format
+        exit: 1
+        output: would be reformatted
+  - id: sql_hook
+    title: Add a SQL hook with a scope
+    type: exercise
+    lesson: lessons/stage2/hook_basics.html
+    exercise: exercises/stage2/sql_hook.yaml
+    original: originals/stage2/sql_hook.yaml
+    hints: hints/stage2/sql_hook.md
+    verifier: repo
+    repo_checks:
+      target: .pre-commit-config.yaml
+      rules:
+      - type: command
+        name: config is valid
+        cmd: pre-commit validate-config
+      - type: data
+        name: hook exists
+        path: [repos, {repo: local}, hooks, {id: sqlfluff-lint}]
+        exists: true
+        message: Add a hook with the id sqlfluff-lint.
+      - type: command
+        name: clean repo passes
+        cmd: pre-commit run --all-files --verbose
+        output: (?s)sqlfluff.*Passed
+      - type: command
+        name: bad model is caught
+        cmd: pre-commit run sqlfluff-lint --all-files
+        variant: bad_sql
+        exit: 1
+        output: CP01
+      - type: command
+        name: analyses are left alone
+        cmd: pre-commit run sqlfluff-lint --all-files
+        variant: messy_analysis
+        message: The hook should skip warehouse/analyses/.
+  - id: hook_repos
+    title: Hooks from other repos, and their limits
+    type: lesson
+    file: lessons/stage2/hook_repos.html
+  - id: pinned_hooks
+    title: Pin hooks from other repos
+    type: exercise
+    lesson: lessons/stage2/hook_repos.html
+    exercise: exercises/stage2/pinned_hooks.yaml
+    original: originals/stage2/pinned_hooks.yaml
+    hints: hints/stage2/pinned_hooks.md
+    verifier: repo
+    repo_checks:
+      target: .pre-commit-config.yaml
+      rules:
+      - type: command
+        name: config is valid
+        cmd: pre-commit validate-config
+      - type: data
+        name: pre-commit-hooks version
+        path: [repos, {repo: 'https://github.com/pre-commit/pre-commit-hooks'}, rev]
+        equals: v6.0.0
+        message: Pin the tag.
+      - type: data
+        name: ruff version
+        path: [repos, {repo: 'https://github.com/astral-sh/ruff-pre-commit'}, rev]
+        equals: v0.17.8
+        message: Pin the tag.
+      - type: data
+        name: sqlfluff version
+        path: [repos, {repo: 'https://github.com/sqlfluff/sqlfluff'}, rev]
+        equals: 4.6.1
+        message: This project's tags have no v.
+      - type: data
+        name: private keys
+        path: [repos, {repo: 'https://github.com/pre-commit/pre-commit-hooks'}, hooks, {id: detect-private-key}]
+        exists: true
+      - type: data
+        name: large files
+        path: [repos, {repo: 'https://github.com/pre-commit/pre-commit-hooks'}, hooks, {id: check-added-large-files}, args]
+        equals: [--maxkb=500]
+      - type: data
+        name: ruff hooks
+        path: [repos, {repo: 'https://github.com/astral-sh/ruff-pre-commit'}, hooks]
+        equals: [{id: ruff-check}, {id: ruff-format}]
+  - id: hook_blocks_commit
+    title: Watch a hook stop a commit
+    type: exercise
+    lesson: lessons/stage2/hook_basics.html
+    exercise: exercises/stage2/hook_blocks_commit.sh
+    original: originals/stage2/hook_blocks_commit.sh
+    hints: hints/stage2/hook_blocks_commit.md
+    verifier: repo
+    repo_checks:
+      target: try_hook.sh
+      variants: [local_hooks]
+      rules:
+      - type: command
+        name: hook stops the bad commit
+        cmd: bash try_hook.sh
+        output: the hook stopped the commit
+        message: Install the hook before the commit.
+      - type: command
+        name: hook is installed
+        cmd: grep -q pre-commit .git/hooks/pre-commit
+      - type: command
+        name: fixed file is committed
+        cmd: git show HEAD:stays/greet.py | head -3; git log -1 --format=%s
+        output: \A(?![\s\S]*import os)[\s\S]*^Add greeting$
+      - type: text
+        name: hook is not skipped
+        lacks: --no-verify|\bSKIP=|commit -\w*n
+    quiz: quiz/stage2.yaml
+- id: stage_3_tests
+  title: Stage 3 — Tests for data code
+  items:
+  - id: tests_that_fail
+    title: Tests that can fail
+    type: lesson
+    file: lessons/stage3/tests_that_fail.html
+  - id: write_tests
+    title: Test the night counter
+    type: exercise
+    lesson: lessons/stage3/tests_that_fail.html
+    exercise: exercises/stage3/write_tests.py
+    original: originals/stage3/write_tests.py
+    hints: hints/stage3/write_tests.md
+    verifier: repo
+    repo_checks:
+      target: tests/test_nights.py
+      rules:
+      - type: command
+        name: pass on correct code
+        cmd: pytest -q tests/test_nights.py
+      - type: command
+        name: catch one night too many
+        cmd: pytest -q tests/test_nights.py
+        variant: bug_nights_plus_one
+        exit: 1
+        message: Your tests still pass when the function returns one night too many.
+      - type: command
+        name: catch a zero-night booking
+        cmd: pytest -q tests/test_nights.py
+        variant: bug_nights_same_day
+        exit: 1
+        message: Your tests still pass when a same-day booking is accepted.
+  - id: parametrize
+    title: One test, many cities
+    type: exercise
+    lesson: lessons/stage3/tests_that_fail.html
+    exercise: exercises/stage3/parametrize.py
+    original: originals/stage3/parametrize.py
+    hints: hints/stage3/parametrize.md
+    verifier: repo
+    repo_checks:
+      target: tests/test_cities.py
+      rules:
+      - type: text
+        name: uses parametrize
+        has: '@pytest\.mark\.parametrize'
+      - type: command
+        name: at least 5 cases pass
+        cmd: pytest -q tests/test_cities.py
+        output: ^([5-9]|\d{2,}) passed
+      - type: command
+        name: catch a missed capital
+        cmd: pytest -q tests/test_cities.py
+        variant: bug_city_case
+        exit: 1
+        message: No case has a typo with a capital letter.
+      - type: command
+        name: catch extra spaces
+        cmd: pytest -q tests/test_cities.py
+        variant: bug_city_spaces
+        exit: 1
+        message: No case has extra spaces.
+      - type: command
+        name: catch lower case
+        cmd: pytest -q tests/test_cities.py
+        variant: bug_city_title
+        exit: 1
+        message: No case has a lower-case name such as sa pa.
+  - id: tests_for_sql
+    title: Test SQL, and choose which tests run
+    type: lesson
+    file: lessons/stage3/tests_for_sql.html
+  - id: query_test
+    title: Test a revenue query
+    type: exercise
+    lesson: lessons/stage3/tests_for_sql.html
+    exercise: exercises/stage3/query_test.py
+    original: originals/stage3/query_test.py
+    hints: hints/stage3/query_test.md
+    verifier: repo
+    repo_checks:
+      target: tests/test_queries.py
+      variants: [queries]
+      rules:
+      - type: command
+        name: pass on the correct query
+        cmd: pytest -q tests/test_queries.py
+      - type: command
+        name: catch pending rows
+        cmd: pytest -q tests/test_queries.py
+        variant: bug_counts_pending
+        exit: 1
+        message: Your test still passes when pending bookings are counted.
+      - type: command
+        name: catch max instead of sum
+        cmd: pytest -q tests/test_queries.py
+        variant: bug_max_not_sum
+        exit: 1
+        message: Your test still passes when the query returns the largest amount.
+  - id: test_markers
+    title: Keep slow tests out of the quick run
+    type: exercise
+    lesson: lessons/stage3/tests_for_sql.html
+    exercise: exercises/stage3/test_markers.toml
+    original: originals/stage3/test_markers.toml
+    hints: hints/stage3/test_markers.md
+    verifier: repo
+    repo_checks:
+      target: pyproject.toml
+      rules:
+      - type: command
+        name: quick run leaves out slow tests
+        cmd: pytest -q
+        variant: slow_tests
+        output: ^2 passed, 1 deselected
+      - type: command
+        name: slow tests run on request
+        cmd: pytest -q -m slow
+        variant: slow_tests
+        output: ^1 passed, 2 deselected
+      - type: command
+        name: unknown marker is an error
+        cmd: pytest -q
+        variant: typo_marker
+        exit: nonzero
+        output: slwo.* not found in `markers`
+      - type: command
+        name: no warnings
+        cmd: pytest -q -W error
+        variant: slow_tests
+    quiz: quiz/stage3.yaml
+- id: stage_4_workflows
+  title: Stage 4 — Anatomy of a workflow
+  items:
+  - id: workflow_anatomy
+    title: The parts of a workflow file
+    type: lesson
+    file: lessons/stage4/workflow_anatomy.html
+  - id: first_workflow
+    title: A workflow that checks Python
+    type: exercise
+    lesson: lessons/stage4/workflow_anatomy.html
+    exercise: exercises/stage4/first_workflow.yml
+    original: originals/stage4/first_workflow.yml
+    hints: hints/stage4/first_workflow.md
+    verifier: repo
+    repo_checks:
+      target: .github/workflows/ci.yml
+      rules:
+      - type: actionlint
+        name: actionlint
+      - type: triggers
+        name: starts on a pull request
+        event: pull_request
+        branch: main
+        expect: true
+      - type: triggers
+        name: starts on a push to main
+        event: push
+        branch: main
+        expect: true
+      - type: triggers
+        name: stays quiet on other pushes
+        event: push
+        branch: fix-typo
+        expect: false
+      - type: workflow
+        name: clean repo is green
+        expect: {check: success}
+        log: {check: 2 passed}
+      - type: workflow
+        name: lint problem is red
+        variant: bad_python
+        expect: {check: failure}
+        log: {check: F401}
+      - type: workflow
+        name: format problem is red
+        variant: bad_format
+        expect: {check: failure}
+        log: {check: would be reformatted}
+      - type: workflow
+        name: broken test is red
+        variant: bad_test
+        expect: {check: failure}
+        log: {check: 1 failed}
+  - id: triggers
+    title: Choose when a workflow runs
+    type: lesson
+    file: lessons/stage4/triggers.html
+  - id: trigger_rules
+    title: Run only when it matters
+    type: exercise
+    lesson: lessons/stage4/triggers.html
+    exercise: exercises/stage4/trigger_rules.yml
+    original: originals/stage4/trigger_rules.yml
+    hints: hints/stage4/trigger_rules.md
+    verifier: repo
+    repo_checks:
+      target: .github/workflows/warehouse.yml
+      rules:
+      - type: actionlint
+        name: actionlint
+      - type: triggers
+        name: a changed model starts it
+        event: pull_request
+        branch: main
+        files: [warehouse/models/marts/city_revenue.sql]
+        expect: true
+      - type: triggers
+        name: a changed seed starts it
+        event: pull_request
+        branch: main
+        files: [README.md, warehouse/seeds/raw_users.csv]
+        expect: true
+      - type: triggers
+        name: Python only does not
+        event: pull_request
+        branch: main
+        files: [stays/clean.py]
+        expect: false
+      - type: triggers
+        name: docs only do not
+        event: pull_request
+        branch: main
+        files: [warehouse/README.md, warehouse/models/notes.md]
+        expect: false
+      - type: triggers
+        name: docs plus a model do
+        event: pull_request
+        branch: main
+        files: [warehouse/README.md, warehouse/dbt_project.yml]
+        expect: true
+      - type: triggers
+        name: another base branch does not
+        event: pull_request
+        branch: release
+        files: [warehouse/dbt_project.yml]
+        expect: false
+      - type: triggers
+        name: a push does not
+        event: push
+        branch: main
+        files: [warehouse/dbt_project.yml]
+        expect: false
+      - type: data
+        name: daily at 02:00 UTC
+        path: ['on', schedule, 0, cron]
+        matches: ^0?0 0?2 \* \* \*$
+      - type: triggers
+        name: manual run
+        event: workflow_dispatch
+        expect: true
+  - id: fix_workflow
+    title: Repair a broken workflow
+    type: exercise
+    lesson: lessons/stage4/workflow_anatomy.html
+    exercise: exercises/stage4/fix_workflow.yml
+    original: originals/stage4/fix_workflow.yml
+    hints: hints/stage4/fix_workflow.md
+    verifier: repo
+    repo_checks:
+      target: .github/workflows/ci.yml
+      rules:
+      - type: actionlint
+        name: actionlint
+      - type: triggers
+        name: starts on a pull request
+        event: pull_request
+        branch: main
+        expect: true
+      - type: data
+        name: test waits for lint
+        path: [jobs, test, needs]
+        one_of: [lint, [lint]]
+      - type: workflow
+        name: both jobs do their work
+        event: pull_request
+        ref: refs/pull/7/merge
+        expect: {lint: success, test: success}
+        log: {lint: All checks passed, test: '(?s)testing (feature|7/merge|refs/pull/7/merge)\s.*2 passed'}
+      - type: workflow
+        name: broken test is red
+        event: pull_request
+        variant: bad_test
+        expect: {test: failure}
+  - id: honest_failures
+    title: Read a red run, and keep red runs red
+    type: lesson
+    file: lessons/stage4/honest_failures.html
+  - id: honest_checks
+    title: Find the checks that cannot fail
+    type: exercise
+    lesson: lessons/stage4/honest_failures.html
+    exercise: exercises/stage4/honest_checks.yml
+    original: originals/stage4/honest_checks.yml
+    hints: hints/stage4/honest_checks.md
+    verifier: repo
+    repo_checks:
+      target: .github/workflows/ci.yml
+      rules:
+      - type: actionlint
+        name: actionlint
+      - type: workflow
+        name: clean repo is green
+        event: pull_request
+        expect: {lint: success, test: success}
+        uploads: {test: [test-report]}
+      - type: workflow
+        name: lint problem is red
+        event: pull_request
+        variant: bad_python
+        expect: {lint: failure}
+      - type: workflow
+        name: format problem is red
+        event: pull_request
+        variant: bad_format
+        expect: {lint: failure}
+      - type: workflow
+        name: broken test is red, with a report
+        event: pull_request
+        variant: bad_test
+        expect: {test: failure}
+        uploads: {test: [test-report]}
+    quiz: quiz/stage4.yaml
+- id: stage_5_jobs
+  title: Stage 5 — Jobs, caches, secrets and artifacts
+  items:
+  - id: jobs_and_matrix
+    title: Many jobs, many versions
+    type: lesson
+    file: lessons/stage5/jobs_and_matrix.html
+  - id: split_jobs
+    title: Split one job into three
+    type: exercise
+    lesson: lessons/stage5/jobs_and_matrix.html
+    exercise: exercises/stage5/split_jobs.yml
+    original: originals/stage5/split_jobs.yml
+    hints: hints/stage5/split_jobs.md
+    verifier: repo
+    repo_checks:
+      target: .github/workflows/ci.yml
+      rules:
+      - type: actionlint
+        name: actionlint
+      - type: workflow
+        name: all green
+        event: pull_request
+        expect: {lint: success, test: success, warehouse: success}
+        log: {lint: already formatted, test: 2 passed, warehouse: Completed successfully}
+      - type: workflow
+        name: 'lint problem: test still runs, warehouse waits'
+        event: pull_request
+        variant: bad_python
+        expect: {lint: failure, test: success, warehouse: skipped}
+      - type: workflow
+        name: 'broken test: lint still runs, warehouse waits'
+        event: pull_request
+        variant: bad_test
+        expect: {lint: success, test: failure, warehouse: skipped}
+  - id: python_matrix
+    title: Test on several Python versions
+    type: exercise
+    lesson: lessons/stage5/jobs_and_matrix.html
+    exercise: exercises/stage5/python_matrix.yml
+    original: originals/stage5/python_matrix.yml
+    hints: hints/stage5/python_matrix.md
+    verifier: repo
+    repo_checks:
+      target: .github/workflows/ci.yml
+      rules:
+      - type: actionlint
+        name: actionlint
+      - type: data
+        name: three versions, as text
+        path: [jobs, test, strategy, matrix, python-version]
+        equals: ['3.12', '3.13', '3.14']
+        message: Write the versions in quotes, in this order.
+      - type: data
+        name: others keep running
+        path: [jobs, test, strategy, fail-fast]
+        equals: false
+      - type: step
+        name: setup-uv gets the version
+        job: test
+        uses: astral-sh/setup-uv
+        with: {python-version: '^\$\{\{\s*matrix\.python-version\s*\}\}$'}
+      - type: workflow
+        name: the job runs
+        event: pull_request
+        expect: {test: success}
+        log: {test: '(?s)(2 passed.*){3}'}
+  - id: cache_secrets_artifacts
+    title: Caches, secrets and artifacts
+    type: lesson
+    file: lessons/stage5/cache_secrets_artifacts.html
+  - id: cache_hooks
+    title: Cache the pre-commit hooks
+    type: exercise
+    lesson: lessons/stage5/cache_secrets_artifacts.html
+    exercise: exercises/stage5/cache_hooks.yml
+    original: originals/stage5/cache_hooks.yml
+    hints: hints/stage5/cache_hooks.md
+    verifier: repo
+    repo_checks:
+      target: .github/workflows/hooks.yml
+      variants: [local_hooks]
+      rules:
+      - type: actionlint
+        name: actionlint
+      - type: step
+        name: cache path
+        job: hooks
+        uses: actions/cache
+        with: {path: '^~/\.cache/pre-commit/?$'}
+      - type: step
+        name: cache key
+        job: hooks
+        uses: actions/cache
+        with: {key: '^pre-commit-\$\{\{\s*runner\.os\s*\}\}-\$\{\{\s*hashFiles\(\s*''(\*\*/)?\.pre-commit-config\.yaml''\s*\)\s*\}\}$'}
+      - type: step
+        name: fallback key
+        job: hooks
+        uses: actions/cache
+        with: {restore-keys: '^pre-commit-\$\{\{\s*runner\.os\s*\}\}-$'}
+      - type: step
+        name: cache comes first
+        job: hooks
+        run: pre-commit run
+        after: actions/cache
+      - type: workflow
+        name: hooks still run
+        event: pull_request
+        expect: {hooks: success}
+        log: {hooks: ruff check.*Passed}
+  - id: secret_step
+    title: Give a secret to one step
+    type: exercise
+    lesson: lessons/stage5/cache_secrets_artifacts.html
+    exercise: exercises/stage5/secret_step.yml
+    original: originals/stage5/secret_step.yml
+    hints: hints/stage5/secret_step.md
+    verifier: repo
+    repo_checks:
+      target: .github/workflows/api.yml
+      rules:
+      - type: actionlint
+        name: actionlint
+      - type: text
+        name: token is gone
+        lacks: stays_live
+      - type: data
+        name: not for the whole workflow
+        path: [env, BOOKING_API_TOKEN]
+        absent: true
+        message: Set the variable on the step, not at the top.
+      - type: data
+        name: not for the whole job
+        path: [jobs, api, env, BOOKING_API_TOKEN]
+        absent: true
+        message: Set the variable on the step, not on the job.
+      - type: step
+        name: secret on the step
+        job: api
+        run: check_api
+        env: {BOOKING_API_TOKEN: '^\$\{\{\s*secrets\.BOOKING_API_TOKEN\s*\}\}$'}
+      - type: data
+        name: read-only
+        path: [permissions]
+        one_of: [{contents: read}, read-all]
+        message: Set permissions at the top of the workflow.
+      - type: workflow
+        name: push uses the secret
+        event: push
+        secrets: {BOOKING_API_TOKEN: offline-secret-1}
+        expect: {api: success}
+        log: {api: 'token found, 16 characters'}
+      - type: workflow
+        name: pull request skips it
+        event: pull_request
+        expect: {api: success}
+        log: {api: 2 passed}
+        not_log: {api: BOOKING_API_TOKEN is empty|token found}
+  - id: pass_artifact
+    title: Pass a file between jobs
+    type: exercise
+    lesson: lessons/stage5/cache_secrets_artifacts.html
+    exercise: exercises/stage5/pass_artifact.yml
+    original: originals/stage5/pass_artifact.yml
+    hints: hints/stage5/pass_artifact.md
+    verifier: repo
+    repo_checks:
+      target: .github/workflows/report.yml
+      rules:
+      - type: actionlint
+        name: actionlint
+      - type: step
+        name: missing file is an error
+        job: build
+        uses: actions/upload-artifact
+        with: {if-no-files-found: ^error$}
+      - type: workflow
+        name: report reads the file
+        event: workflow_dispatch
+        expect: {build: success, report: success}
+        uploads: {build: [warehouse]}
+        log: {report: 'Hanoi: \d+'}
+      - type: workflow
+        name: no report from a failed build
+        event: workflow_dispatch
+        variant: bad_city
+        expect: {build: failure, report: skipped}
+    quiz: quiz/stage5.yaml
+- id: stage_6_act
+  title: Stage 6 — Run workflows with act
+  items:
+  - id: run_with_act
+    title: A real run on your own computer
+    type: lesson
+    file: lessons/stage6/run_with_act.html
+  - id: act_first_run
+    title: Green in the linter, red in a run
+    type: exercise
+    lesson: lessons/stage6/run_with_act.html
+    exercise: exercises/stage6/act_first_run.yml
+    original: originals/stage6/act_first_run.yml
+    hints: hints/stage6/act_first_run.md
+    verifier: repo
+    repo_checks:
+      target: .github/workflows/ci.yml
+      rules:
+      - type: actionlint
+        name: actionlint
+      - type: act
+        name: tests pass in act
+        job: test
+        log: 2 passed
+      - type: act
+        name: warehouse builds in act
+        job: warehouse
+        log: Completed successfully
+  - id: act_event_secret
+    title: Choose the event and pass a secret
+    type: exercise
+    lesson: lessons/stage6/run_with_act.html
+    exercise: exercises/stage6/act_event_secret.sh
+    original: originals/stage6/act_event_secret.sh
+    hints: hints/stage6/act_event_secret.md
+    verifier: repo
+    repo_checks:
+      target: run_act.sh
+      variants: [api_workflow]
+      rules:
+      - type: text
+        name: only the name of the secret
+        lacks: act .*BOOKING_API_TOKEN=
+        message: Write -s BOOKING_API_TOKEN without a value.
+      - type: act_script
+        name: act runs the job
+        cmd: bash run_act.sh
+        output: token found, 18 characters
+        message: The api job should find the token.
+      - type: act_script
+        name: only that job runs
+        cmd: bash run_act.sh
+        output: \A(?!(?s:.*)slow job ran)
+        message: The job `slow` should not run.
+  - id: act_outputs
+    title: Pass a value between jobs
+    type: exercise
+    lesson: lessons/stage6/run_with_act.html
+    exercise: exercises/stage6/act_outputs.yml
+    original: originals/stage6/act_outputs.yml
+    hints: hints/stage6/act_outputs.md
+    verifier: repo
+    repo_checks:
+      target: .github/workflows/count.yml
+      rules:
+      - type: actionlint
+        name: actionlint
+      - type: data
+        name: count declares the output
+        path: [jobs, count, outputs, rows]
+        matches: steps\.[\w-]+\.outputs\.rows
+      - type: data
+        name: publish waits for count
+        path: [jobs, publish, needs]
+        one_of: [count, [count]]
+      - type: act
+        name: publish prints the number
+        log: \| 400 bookings
+    quiz: quiz/stage6.yaml
+- id: stage_7_dbt_ci
+  title: Stage 7 — dbt in CI
+  items:
+  - id: dbt_build_in_ci
+    title: dbt build as a check
+    type: lesson
+    file: lessons/stage7/dbt_build_in_ci.html
+  - id: ci_target
+    title: Add a CI target
+    type: exercise
+    lesson: lessons/stage7/dbt_build_in_ci.html
+    exercise: exercises/stage7/ci_target.yml
+    original: originals/stage7/ci_target.yml
+    hints: hints/stage7/ci_target.md
+    verifier: repo
+    repo_checks:
+      target: warehouse/profiles.yml
+      rules:
+      - type: command
+        name: build with the default schema
+        cmd: cd warehouse && dbt build --target ci --quiet
+      - type: command
+        name: build with a schema per pull request
+        cmd: cd warehouse && DBT_SCHEMA=pr_12 dbt build --target ci --quiet
+      - type: query
+        name: tables are in ci and pr_12
+        db: warehouse/stays.duckdb
+        sql: select distinct table_schema from information_schema.tables order by 1
+        expected: [[ci], [pr_12]]
+      - type: command
+        name: the database file can be moved
+        cmd: cd warehouse && STAYS_DB=other.duckdb dbt build --target ci --quiet && test -f other.duckdb
+      - type: data
+        name: dev is still the default
+        path: [stays, target]
+        equals: dev
+  - id: data_tests
+    title: Tests that guard the data
+    type: exercise
+    lesson: lessons/stage7/dbt_build_in_ci.html
+    exercise: exercises/stage7/data_tests.yml
+    original: originals/stage7/data_tests.yml
+    hints: hints/stage7/data_tests.md
+    verifier: repo
+    repo_checks:
+      target: warehouse/models/marts/marts.yml
+      variants: [bare_staging]
+      rules:
+      - type: command
+        name: good data passes
+        cmd: cd warehouse && dbt build
+        output: 'Done\. PASS=1[1-9] '
+      - type: command
+        name: duplicate booking fails
+        cmd: cd warehouse && dbt build
+        variant: duplicate_booking
+        exit: 1
+        output: in test unique
+      - type: command
+        name: missing listing fails
+        cmd: cd warehouse && dbt build
+        variant: orphan_booking
+        exit: 1
+        output: in test relationships
+      - type: command
+        name: not_null is there
+        cmd: cd warehouse && dbt ls --resource-type test
+        output: not_null_fct_bookings_booking_id
+  - id: dbt_job
+    title: Build the warehouse in CI
+    type: exercise
+    lesson: lessons/stage7/dbt_build_in_ci.html
+    exercise: exercises/stage7/dbt_job.yml
+    original: originals/stage7/dbt_job.yml
+    hints: hints/stage7/dbt_job.md
+    verifier: repo
+    repo_checks:
+      target: .github/workflows/warehouse.yml
+      rules:
+      - type: actionlint
+        name: actionlint
+      - type: workflow
+        name: clean repo is green
+        event: pull_request
+        expect: {warehouse: success}
+        log: {warehouse: pr_7\.city_revenue}
+        uploads: {warehouse: [run-results]}
+      - type: workflow
+        name: SQL lint problem is red
+        event: pull_request
+        variant: bad_sql
+        expect: {warehouse: failure}
+        log: {warehouse: CP01}
+      - type: workflow
+        name: bad data is red, with results
+        event: pull_request
+        variant: bad_city
+        expect: {warehouse: failure}
+        log: {warehouse: in test accepted_values}
+        uploads: {warehouse: [run-results]}
+  - id: slim_ci
+    title: Build only what changed
+    type: lesson
+    file: lessons/stage7/slim_ci.html
+  - id: slim_commands
+    title: Build one changed model
+    type: exercise
+    lesson: lessons/stage7/slim_ci.html
+    exercise: exercises/stage7/slim_commands.sh
+    original: originals/stage7/slim_commands.sh
+    hints: hints/stage7/slim_commands.md
+    verifier: repo
+    repo_checks:
+      target: slim_ci.sh
+      variants: [change_kit]
+      rules:
+      - type: command
+        name: script runs
+        cmd: bash slim_ci.sh
+        output: Done\. PASS=3 WARN=0 ERROR=0
+      - type: command
+        name: manifest is saved
+        cmd: test -f prod-state/manifest.json
+      - type: query
+        name: ci holds only the changed model
+        db: warehouse/stays.duckdb
+        sql: select table_name from information_schema.tables where table_schema = 'ci'
+        expected: [[city_revenue]]
+      - type: query
+        name: ci has the new column
+        db: warehouse/stays.duckdb
+        sql: select count(paid_nights) from ci.city_revenue
+        expected: [[4]]
+      - type: query
+        name: prod is unchanged
+        db: warehouse/stays.duckdb
+        sql: select count(*) from information_schema.columns where table_schema = 'prod' and column_name = 'paid_nights'
+        expected: [[0]]
+  - id: slim_job
+    title: Slim CI in a workflow
+    type: exercise
+    lesson: lessons/stage7/slim_ci.html
+    exercise: exercises/stage7/slim_job.yml
+    original: originals/stage7/slim_job.yml
+    hints: hints/stage7/slim_job.md
+    verifier: repo
+    repo_checks:
+      target: .github/workflows/warehouse.yml
+      variants: [change_mart]
+      rules:
+      - type: actionlint
+        name: actionlint
+      - type: data
+        name: permissions
+        path: [permissions]
+        equals: {contents: read, actions: read}
+      - type: workflow
+        name: only the changed model is built
+        event: pull_request
+        fake_bin: bin
+        expect: {warehouse: success}
+        log: {warehouse: '(?s)ci\.city_revenue.*Done\. PASS=3 WARN=0 ERROR=0'}
+        not_log: {warehouse: (ci|dev|prod)\.fct_bookings}
+      - type: workflow
+        name: a broken change is red
+        event: pull_request
+        fake_bin: bin
+        variant: break_mart
+        expect: {warehouse: failure}
+        log: {warehouse: in test unique_city_revenue_city}
+    quiz: quiz/stage7.yaml
+- id: stage_8_release
+  title: Stage 8 — Branch rules and releases
+  items:
+  - id: protect_main
+    title: Make the checks count
+    type: lesson
+    file: lessons/stage8/protect_main.html
+  - id: main_ruleset
+    title: Write the rules for main
+    type: exercise
+    lesson: lessons/stage8/protect_main.html
+    exercise: exercises/stage8/main_ruleset.yml
+    original: originals/stage8/main_ruleset.yml
+    hints: hints/stage8/main_ruleset.md
+    verifier: repo
+    repo_checks:
+      target: ruleset.yml
+      variants: [gated_ci]
+      rules:
+      - type: data
+        name: rules are active
+        path: [enforcement]
+        equals: active
+      - type: data
+        name: default branch
+        path: [conditions, ref_name, include]
+        equals: [~DEFAULT_BRANCH]
+      - type: data
+        name: no deletion
+        path: [rules, {type: deletion}]
+        exists: true
+      - type: data
+        name: no force push
+        path: [rules, {type: non_fast_forward}]
+        exists: true
+        message: The rule type that stops force pushes is non_fast_forward.
+      - type: data
+        name: one approval
+        path: [rules, {type: pull_request}, parameters, required_approving_review_count]
+        equals: 1
+      - type: data
+        name: new push removes approvals
+        path: [rules, {type: pull_request}, parameters, dismiss_stale_reviews_on_push]
+        equals: true
+      - type: data
+        name: ci-ok is required
+        path: [rules, {type: required_status_checks}, parameters, required_status_checks]
+        equals: [{context: ci-ok}]
+      - type: data
+        name: branch must be up to date
+        path: [rules, {type: required_status_checks}, parameters, strict_required_status_checks_policy]
+        equals: true
+  - id: versions_and_releases
+    title: Versions, tags and releases
+    type: lesson
+    file: lessons/stage8/versions_and_releases.html
+  - id: cut_release
+    title: Cut a release
+    type: exercise
+    lesson: lessons/stage8/versions_and_releases.html
+    exercise: exercises/stage8/cut_release.sh
+    original: originals/stage8/cut_release.sh
+    hints: hints/stage8/cut_release.md
+    verifier: repo
+    repo_checks:
+      target: release.sh
+      variants: [unreleased]
+      rules:
+      - type: command
+        name: script runs
+        cmd: bash release.sh
+      - type: command
+        name: right version
+        cmd: git show HEAD:pyproject.toml
+        output: ^version = "1\.4\.0"$
+        message: A new model that changes nothing for existing readers is a minor release.
+      - type: command
+        name: lock file agrees
+        cmd: uv lock --check --offline
+      - type: command
+        name: changelog
+        cmd: git show HEAD:CHANGELOG.md
+        output: ^## 1\.4\.0$
+      - type: command
+        name: commit message
+        cmd: git log -1 --format=%s
+        output: ^Release 1\.4\.0$
+      - type: command
+        name: annotated tag
+        cmd: git cat-file -t v1.4.0
+        output: ^tag$
+        message: Use git tag -a.
+      - type: command
+        name: tag is on the release commit
+        cmd: test "$(git rev-parse v1.4.0^{commit})" = "$(git rev-parse HEAD)"
+      - type: command
+        name: nothing left over
+        cmd: test -z "$(git status --porcelain)"
+        message: Some changed files are not in the commit.
+  - id: release_workflow
+    title: Publish from a tag
+    type: exercise
+    lesson: lessons/stage8/versions_and_releases.html
+    exercise: exercises/stage8/release_workflow.yml
+    original: originals/stage8/release_workflow.yml
+    hints: hints/stage8/release_workflow.md
+    verifier: repo
+    repo_checks:
+      target: .github/workflows/release.yml
+      rules:
+      - type: actionlint
+        name: actionlint
+      - type: triggers
+        name: starts on a version tag
+        event: push
+        tag: v1.3.0
+        expect: true
+      - type: triggers
+        name: not on other tags
+        event: push
+        tag: nightly
+        expect: false
+      - type: triggers
+        name: not on branches
+        event: push
+        branch: main
+        expect: false
+      - type: data
+        name: permissions
+        path: [permissions]
+        equals: {contents: write}
+      - type: workflow
+        name: matching tag is released
+        fake_bin: bin
+        ref: refs/tags/v1.3.0
+        expect: {release: success}
+        log: {release: '(?s)2 passed.*gh release create v1\.3\.0'}
+      - type: workflow
+        name: wrong tag is refused
+        fake_bin: bin
+        ref: refs/tags/v2.0.0
+        expect: {release: failure}
+        not_log: {release: ^gh release create}
+      - type: workflow
+        name: broken code is not released
+        fake_bin: bin
+        variant: bad_test
+        ref: refs/tags/v1.3.0
+        expect: {release: failure}
+        not_log: {release: ^gh release create}
+    quiz: quiz/stage8.yaml
+- id: stage_9_deploy
+  title: Stage 9 — Deploy
+  items:
+  - id: safe_deploys
+    title: Deploy without breaking what works
+    type: lesson
+    file: lessons/stage9/safe_deploys.html
+  - id: deploy_script
+    title: Write a deploy that can fail safely
+    type: exercise
+    lesson: lessons/stage9/safe_deploys.html
+    exercise: exercises/stage9/deploy_script.sh
+    original: originals/stage9/deploy_script.sh
+    hints: hints/stage9/deploy_script.md
+    verifier: repo
+    repo_checks:
+      target: scripts/deploy.sh
+      rules:
+      - type: command
+        name: first deploy
+        cmd: DEPLOY_DIR="$PWD/site" VERSION=1.3.0 bash scripts/deploy.sh && test "$(basename "$(readlink site/current)")" = 1.3.0 && python scripts/smoke_test.py
+          site/current/stays.duckdb
+        output: 4 cities
+      - type: command
+        name: same version again
+        cmd: DEPLOY_DIR="$PWD/site" VERSION=1.3.0 bash scripts/deploy.sh && test "$(basename "$(readlink site/current)")" = 1.3.0 && test ! -e site/current/1.3.0
+      - type: command
+        name: new version
+        cmd: DEPLOY_DIR="$PWD/site" VERSION=1.4.0 bash scripts/deploy.sh && test "$(basename "$(readlink site/current)")" = 1.4.0
+      - type: command
+        name: a warehouse without revenue does not go live
+        cmd: sed "s/,paid,/,pending,/" warehouse/seeds/raw_bookings.csv > b.csv && mv b.csv warehouse/seeds/raw_bookings.csv && ! DEPLOY_DIR="$PWD/site"
+          VERSION=1.5.0 bash scripts/deploy.sh && test "$(basename "$(readlink site/current)")" = 1.4.0
+        output: smoke test failed
+        message: The smoke test must stop the deploy, and current must stay at 1.4.0.
+      - type: command
+        name: failed build does not go live
+        cmd: git checkout -q warehouse/seeds && echo "select broken from nowhere" > warehouse/models/marts/city_revenue.sql && ! DEPLOY_DIR="$PWD/site"
+          VERSION=1.6.0 bash scripts/deploy.sh && test "$(basename "$(readlink site/current)")" = 1.4.0
+        message: A failed build must stop the script, and current must stay at 1.4.0.
+  - id: deploy_from_ci
+    title: Let CI do the deploy
+    type: lesson
+    file: lessons/stage9/deploy_from_ci.html
+  - id: deploy_job
+    title: Deploy from the pipeline
+    type: exercise
+    lesson: lessons/stage9/deploy_from_ci.html
+    exercise: exercises/stage9/deploy_job.yml
+    original: originals/stage9/deploy_job.yml
+    hints: hints/stage9/deploy_job.md
+    verifier: repo
+    repo_checks:
+      target: .github/workflows/deploy.yml
+      variants: [deploy_kit]
+      rules:
+      - type: actionlint
+        name: actionlint
+      - type: workflow
+        name: main is deployed
+        expect: {check: success, deploy: success}
+        log: {deploy: deployed 1.3.0}
+        uploads: {deploy: [prod-state]}
+      - type: workflow
+        name: another branch is not
+        event: workflow_dispatch
+        ref: refs/heads/try-something
+        expect: {check: success, deploy: skipped}
+      - type: workflow
+        name: failed checks stop the deploy
+        variant: bad_test
+        expect: {check: failure, deploy: skipped}
+      - type: data
+        name: environment
+        path: [jobs, deploy, environment]
+        one_of: [production, {name: production}]
+      - type: data
+        name: one deploy at a time
+        path: [jobs, deploy, concurrency]
+        one_of: [deploy-production, {group: deploy-production}, {group: deploy-production, cancel-in-progress: false}]
+      - type: step
+        name: missing files are an error
+        job: deploy
+        uses: actions/upload-artifact
+        with: {if-no-files-found: ^error$, path: prod-state}
+  - id: full_pipeline
+    title: The whole pipeline
+    type: exercise
+    lesson: lessons/stage9/deploy_from_ci.html
+    exercise: exercises/stage9/full_pipeline.yml
+    original: originals/stage9/full_pipeline.yml
+    hints: hints/stage9/full_pipeline.md
+    verifier: repo
+    repo_checks:
+      target: .github/workflows/ci.yml
+      rules:
+      - type: actionlint
+        name: actionlint
+      - type: triggers
+        name: pull requests into main
+        event: pull_request
+        branch: main
+        files: [README.md]
+        expect: true
+      - type: triggers
+        name: pushes to main
+        event: push
+        branch: main
+        files: [README.md]
+        expect: true
+      - type: triggers
+        name: no pushes to other branches
+        event: push
+        branch: try-something
+        expect: false
+      - type: data
+        name: read-only
+        path: [permissions]
+        equals: {contents: read}
+      - type: data
+        name: two Python versions
+        path: [jobs, test, strategy, matrix, python-version]
+        equals: ['3.12', '3.13']
+      - type: data
+        name: both versions finish
+        path: [jobs, test, strategy, fail-fast]
+        equals: false
+      - type: step
+        name: setup-uv gets the version
+        job: test
+        uses: astral-sh/setup-uv
+        with: {python-version: matrix\.python-version}
+      - type: workflow
+        name: clean repo is green
+        event: pull_request
+        expect: {lint: success, test: success, warehouse: success, ci-ok: success}
+        log: {warehouse: ci\.city_revenue}
+      - type: workflow
+        name: unused import is red
+        event: pull_request
+        variant: bad_python
+        expect: {lint: failure, test: success, warehouse: skipped, ci-ok: failure}
+      - type: workflow
+        name: bad format is red
+        event: pull_request
+        variant: bad_format
+        expect: {lint: failure, ci-ok: failure}
+      - type: workflow
+        name: bad SQL is red
+        event: pull_request
+        variant: bad_sql
+        expect: {lint: failure, ci-ok: failure}
+      - type: workflow
+        name: broken test is red
+        event: pull_request
+        variant: bad_test
+        expect: {lint: success, test: failure, warehouse: skipped, ci-ok: failure}
+      - type: workflow
+        name: bad data is red
+        event: pull_request
+        variant: bad_city
+        expect: {warehouse: failure, ci-ok: failure}
+    quiz: quiz/stage9.yaml
