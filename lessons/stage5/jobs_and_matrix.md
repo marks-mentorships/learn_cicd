@@ -71,17 +71,17 @@ With one job, `ruff check` would fail first, and `pytest` and `dbt build` would 
 
 ## Is it faster?
 
-The commands of the one-job workflow, timed once each on the author's Mac (not on GitHub, and your numbers will differ):
+The commands of the one-job workflow, each timed 5 times on the author's Mac while it was busy. The table shows the middle value. This was not GitHub, and your numbers will differ.
 
 | Command | Time |
 |---|---|
-| `uv sync --locked` (packages already downloaded) | 0.2 s |
-| `ruff check .` | 1.4 s |
+| `uv sync --locked` (packages already downloaded) | 0.1 s |
+| `ruff check .` | 0.1 s |
 | `ruff format --check .` | 0.1 s |
-| `pytest -q` | 1.4 s |
-| `dbt build` | 25 s |
+| `pytest -q` | 0.2 s |
+| `dbt build` | 3.3 s |
 
-`dbt build` is almost all of the time, and it still has to wait. So for this small repo, three jobs save little or nothing. Each job also needs its own machine and repeats the setup, so the total machine time goes **up**. You split here to get clear check names and to see every result. Splitting saves time when the independent jobs are slow.
+`dbt build` is most of the time, and it still has to wait. So for this small repo, three jobs save little or nothing. Each job also needs its own machine and repeats the setup, so the total machine time goes **up**. You split here to get clear check names and to see every result. Splitting saves time when the independent jobs are slow.
 
 ## One job, several versions: `strategy.matrix`
 

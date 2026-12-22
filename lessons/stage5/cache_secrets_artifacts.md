@@ -143,4 +143,4 @@ The exercises keep the tags, so that they are easy to read.
 - Forgetting `needs` before a download. The job may start before the upload.
 - A secret in `env` at the top of the file.
 
-Press `n` to move on.
+Press `n` and do the exercise.

@@ -77,7 +77,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 </code></pre>
 <p>With one job, <code>ruff check</code> would fail first, and <code>pytest</code> and <code>dbt build</code> would never start.</p>
 <h2>Is it faster?</h2>
-<p>The commands of the one-job workflow, timed once each on the author&rsquo;s Mac (not on GitHub, and your numbers will differ):</p>
+<p>The commands of the one-job workflow, each timed 5 times on the author&rsquo;s Mac while it was busy. The table shows the middle value. This was not GitHub, and your numbers will differ.</p>
 <table>
 <thead>
 <tr>
@@ -88,11 +88,11 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <tbody>
 <tr>
 <td><code>uv sync --locked</code> (packages already downloaded)</td>
-<td>0.2 s</td>
+<td>0.1 s</td>
 </tr>
 <tr>
 <td><code>ruff check .</code></td>
-<td>1.4 s</td>
+<td>0.1 s</td>
 </tr>
 <tr>
 <td><code>ruff format --check .</code></td>
@@ -100,15 +100,15 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 </tr>
 <tr>
 <td><code>pytest -q</code></td>
-<td>1.4 s</td>
+<td>0.2 s</td>
 </tr>
 <tr>
 <td><code>dbt build</code></td>
-<td>25 s</td>
+<td>3.3 s</td>
 </tr>
 </tbody>
 </table>
-<p><code>dbt build</code> is almost all of the time, and it still has to wait. So for this small repo, three jobs save little or nothing. Each job also needs its own machine and repeats the setup, so the total machine time goes <strong>up</strong>. You split here to get clear check names and to see every result. Splitting saves time when the independent jobs are slow.</p>
+<p><code>dbt build</code> is most of the time, and it still has to wait. So for this small repo, three jobs save little or nothing. Each job also needs its own machine and repeats the setup, so the total machine time goes <strong>up</strong>. You split here to get clear check names and to see every result. Splitting saves time when the independent jobs are slow.</p>
 <h2>One job, several versions: <code>strategy.matrix</code></h2>
 <p>A <strong>matrix</strong> is a list of values. The job runs once for each value.</p>
 <pre><code class="language-yaml">  test:
