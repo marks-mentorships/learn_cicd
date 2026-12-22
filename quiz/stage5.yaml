@@ -1,0 +1,113 @@
+topic: stage5
+questions:
+  - id: stage5_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A workflow has the jobs `lint` and `test`. Neither has `needs`. When do they run?"
+    options:
+      a: "`lint` first, because it is written first in the file"
+      b: "At the same time, each on its own machine"
+      c: "One after the other, on one shared machine"
+      d: "`test` only after somebody approves `lint`"
+    answer: b
+    explanation: |
+      Jobs run at the same time unless `needs` orders them. The order in the file does not matter.
+    related_item: split_jobs
+
+  - id: stage5_02
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Job `build` writes a database file. Job `report` needs that file. What moves it across?"
+    options:
+      a: "Nothing is needed, because jobs in one workflow share a folder"
+      b: "`needs: build` alone, which copies the files of `build`"
+      c: "An artifact: upload in `build`, download in `report`"
+      d: "A secret that holds the file path"
+    answer: c
+    explanation: |
+      Every job starts on an empty machine. `needs` only sets the order. An artifact carries the file. Small text values can travel as job outputs.
+    related_item: pass_artifact
+
+  - id: stage5_03
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A matrix lists `python-version: [3.9, 3.10]` without quotes. What goes wrong?"
+    options:
+      a: "YAML reads `3.10` as the number 3.1"
+      b: "The workflow runs only the first version in the list"
+      c: "GitHub runs both versions one after the other"
+      d: "Nothing, since versions are always read as text"
+    answer: a
+    explanation: |
+      A bare `3.10` is a number, equal to 3.1. Write `"3.10"`.
+    related_item: python_matrix
+
+  - id: stage5_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "What does `fail-fast: false` do in a matrix job?"
+    options:
+      a: "It stops all runs at the first error, to save machine time"
+      b: "It marks the job green even when one version fails"
+      c: "It retries a failed version one more time"
+      d: "It lets the other versions finish when one fails"
+    answer: d
+    explanation: |
+      By default GitHub cancels the other runs of a matrix when one fails. With `false` you see the result of every version. The job still fails.
+    related_item: python_matrix
+
+  - id: stage5_05
+    difficulty: easy
+    type: multiple_choice
+    prompt: "Which of these belongs in a cache rather than an artifact?"
+    options:
+      a: "The revenue report a run produced for Linh"
+      b: "Downloaded hook tools that can be installed again"
+      c: "The database file the next job must read"
+      d: "The only copy of the test results you want to keep"
+    answer: b
+    explanation: |
+      A cache is a speed-up you can lose. An artifact is a result you want to keep or hand to another job.
+    related_item: cache_hooks
+
+  - id: stage5_06
+    difficulty: hard
+    type: multiple_choice
+    prompt: "A cache key ends in `hashFiles('.pre-commit-config.yaml')`. You change that file. What does `restore-keys: pre-commit-Linux-` do on the next run?"
+    options:
+      a: "Deletes all the older caches that start with those words"
+      b: "Keeps the old key, so the new config is never saved"
+      c: "Restores the newest cache that starts with those words"
+      d: "Fails the step because the exact key does not exist"
+    answer: c
+    explanation: |
+      The changed file gives a new key, so there is no exact match. `restore-keys` restores the newest cache with that beginning. The new key is saved after a successful job.
+    related_item: cache_hooks
+
+  - id: stage5_07
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A pull request comes from a fork. A step reads `secrets.BOOKING_API_TOKEN`. What does it get?"
+    options:
+      a: "An empty value"
+      b: "The real token, shown as `***` in the log"
+      c: "The token of the person who owns the fork"
+      d: "The last token that was committed to the git history"
+    answer: a
+    explanation: |
+      Secrets saved in the repository are not passed to runs from forks, so a stranger cannot take them. Run such a step on `push` only.
+    related_item: secret_step
+
+  - id: stage5_08
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A workflow sets `permissions:` with only `contents: read`. What may its token do with pull requests?"
+    options:
+      a: "Read and write them, as the repository default says"
+      b: "Read them, because reading is always allowed"
+      c: "Write them, but only when the run starts on a push"
+      d: "Nothing, because unlisted permissions are none"
+    answer: d
+    explanation: |
+      Once you list any permission, every permission you leave out is set to `none`.
+    related_item: secret_step

@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Many jobs, many versions</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Many jobs, many versions</h1>
+<p>In Stage 4 your workflow had one job. This page splits it, orders the parts, and runs one job for several Python versions.</p>
+<h2>Why split a job</h2>
+<p>Steps in one job run one after another. When a step fails, the steps after it do not run. A lint error therefore hides whether the tests pass.</p>
+<p>With several jobs:</p>
+<ul>
+<li>Jobs that do not depend on each other start at the same time.</li>
+<li>Every job becomes its own check. A red check called <code>test</code> says what broke before you open a log.</li>
+</ul>
+<h2><code>needs</code>: wait for these jobs</h2>
+<p>A <strong>job</strong> waits for other jobs when you name them in <code>needs</code>. It takes one name or a list.</p>
+<pre><code class="language-yaml">jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      # checkout, setup-uv, uv sync, then the two ruff commands
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      # checkout, setup-uv, uv sync, then pytest
+  warehouse:
+    needs: [lint, test]
+    runs-on: ubuntu-latest
+    steps:
+      # checkout, setup-uv, uv sync, then dbt build
+</code></pre>
+<p>This is only the shape. The <code>#</code> lines stand for steps you write in the exercise.</p>
+<p><img alt="Three lanes start together: lint, test on Python 3.12 and test on Python 3.13. A fourth box, warehouse, starts only when all three are green." src="../../images/stage5/jobs_and_matrix/lanes.png" /></p>
+<p><code>lint</code> and <code>test</code> have no <code>needs</code>, so they start together. <code>warehouse</code> starts when both are green. If one of them fails, <code>warehouse</code> is <strong>skipped</strong>.</p>
+<h2>Every job starts on an empty machine</h2>
+<p>Jobs do not share files. What <code>lint</code> installed is gone for <code>test</code>. So each job repeats the setup:</p>
+<pre><code class="language-yaml">      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked
+</code></pre>
+<h2>Worked example: one job cut into three</h2>
+<p>These results come from the offline runner of this course, which runs the workflow on your computer. It was not GitHub.</p>
+<p>On a copy of the repo with an unused import (the variant <code>bad_python</code>), the three-job workflow ends like this:</p>
+<table>
+<thead>
+<tr>
+<th>Job</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>lint</code></td>
+<td>failure</td>
+</tr>
+<tr>
+<td><code>test</code></td>
+<td>success</td>
+</tr>
+<tr>
+<td><code>warehouse</code></td>
+<td>skipped</td>
+</tr>
+</tbody>
+</table>
+<p>The log of <code>lint</code> names the problem:</p>
+<pre><code>F401 [*] `os` imported but unused
+ --&gt; stays/extra.py:1:8
+</code></pre>
+<p>With one job, <code>ruff check</code> would fail first, and <code>pytest</code> and <code>dbt build</code> would never start.</p>
+<h2>Is it faster?</h2>
+<p>The commands of the one-job workflow, timed once each on the author&rsquo;s Mac (not on GitHub, and your numbers will differ):</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>uv sync --locked</code> (packages already downloaded)</td>
+<td>0.2 s</td>
+</tr>
+<tr>
+<td><code>ruff check .</code></td>
+<td>1.4 s</td>
+</tr>
+<tr>
+<td><code>ruff format --check .</code></td>
+<td>0.1 s</td>
+</tr>
+<tr>
+<td><code>pytest -q</code></td>
+<td>1.4 s</td>
+</tr>
+<tr>
+<td><code>dbt build</code></td>
+<td>25 s</td>
+</tr>
+</tbody>
+</table>
+<p><code>dbt build</code> is almost all of the time, and it still has to wait. So for this small repo, three jobs save little or nothing. Each job also needs its own machine and repeats the setup, so the total machine time goes <strong>up</strong>. You split here to get clear check names and to see every result. Splitting saves time when the independent jobs are slow.</p>
+<h2>One job, several versions: <code>strategy.matrix</code></h2>
+<p>A <strong>matrix</strong> is a list of values. The job runs once for each value.</p>
+<pre><code class="language-yaml">  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: [&quot;3.12&quot;, &quot;3.13&quot;]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: uv sync --locked
+      - run: uv run pytest
+</code></pre>
+<ul>
+<li><code>strategy.matrix.python-version</code> is the list. You choose the key name.</li>
+<li><code>${{ matrix.python-version }}</code> is the value for this run.</li>
+<li><code>with.python-version</code> tells setup-uv which Python to use.</li>
+<li>The checks are named <code>test (3.12)</code> and <code>test (3.13)</code>.</li>
+</ul>
+<p>On your computer you can pick a version with the <code>UV_PYTHON</code> variable, which setup-uv sets on GitHub. In a lab folder, this command:</p>
+<pre><code class="language-bash">UV_PYTHON=3.12 uv run pytest
+</code></pre>
+<p>prints (lines shortened):</p>
+<pre><code>platform darwin -- Python 3.12.14, pytest-9.2.0, pluggy-1.7.0
+============================== 2 passed in 0.01s ===============================
+</code></pre>
+<p>uv may download that Python first. It also rebuilds <code>.venv</code> for that version.</p>
+<p>The offline runner repeats the job once per value, but it does <strong>not</strong> switch Python. Only GitHub shows you the three versions for real.</p>
+<h2>Quote the versions</h2>
+<p>YAML reads a bare <code>3.10</code> as a number, and the number 3.10 is 3.1. Python&rsquo;s YAML reader shows it:</p>
+<pre><code class="language-bash">python -c 'import yaml; print(yaml.safe_load(&quot;python-version: [3.9, 3.10, 3.11]&quot;))'
+</code></pre>
+<pre><code>{'python-version': [3.9, 3.1, 3.11]}
+</code></pre>
+<p>Write <code>"3.10"</code>, with quotes.</p>
+<h2><code>fail-fast: false</code></h2>
+<p>By default, when one run of a matrix fails, GitHub cancels the others. Then you do not know whether the bug is in one version or in all of them.</p>
+<pre><code class="language-yaml">    strategy:
+      fail-fast: false
+</code></pre>
+<p>Now the other versions finish. (GitHub&rsquo;s workflow syntax reference, checked December 2026.)</p>
+<h2>Common mistakes</h2>
+<ul>
+<li>Forgetting the setup steps in the second job. It starts with no code and no packages.</li>
+<li>Putting <code>needs</code> on every job. Then they run one after another again.</li>
+<li>A name in <code>needs</code> that is not a job. <code>actionlint</code> catches it:</li>
+</ul>
+<pre><code>.github/workflows/ci.yml:8:3: job &quot;warehouse&quot; needs job &quot;test&quot; which does not exist in this workflow [job-needs]
+</code></pre>
+<ul>
+<li>Versions without quotes.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>
