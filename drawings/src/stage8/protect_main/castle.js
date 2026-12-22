@@ -18,6 +18,6 @@ text('pull request',340,590,56);
 const key=(y,s)=>{ell(150,y,56,56);line(178,y,270,y);line(245,y,245,y+24);line(270,y,270,y+30);text(s,300,y+12,40,'start');};
 key(700,'1 approval');key(830,'green ci-ok');
 arrow([[620,730],[880,715],[1130,730]],{stroke:BLUE});
-text('both keys open it',875,680,42,'middle',BLUE);
+text('both keys open it',800,680,42,'middle',BLUE);
 text('a red ci-ok stays outside',340,1020,40,'middle',GREY);
 signature();

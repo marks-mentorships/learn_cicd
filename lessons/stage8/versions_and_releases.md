@@ -38,9 +38,9 @@ uv version 2.0.0
 git status --short
 ```
 
+The first time in a lab, `uv` also creates `.venv` there and lists the packages it installs. It warns that `VIRTUAL_ENV` does not match: you activated the course's `.venv`, and `uv` uses the lab's own. The output ends with:
+
 ```
-Resolved 83 packages in 921ms
-Checked 81 packages in 15ms
 stays 1.3.0 => 2.0.0
  M pyproject.toml
  M uv.lock
