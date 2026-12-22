@@ -770,6 +770,7 @@ file: `originals/stage1/sqlfluff_fix.sql`
 -- The model returns the paid revenue per month. It must keep the same column
 -- names and the same numbers. sqlfluff fix does most of the work. Read what it
 -- leaves for you: it will not choose names or qualify columns on its own.
+-- Do not add `noqa` comments.
 --
 -- Try it:
 --     uv run cicd-lab sqlfluff_fix
