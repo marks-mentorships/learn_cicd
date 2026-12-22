@@ -8,7 +8,7 @@ The practice repo is `fixtures/stays/`. An item says where the learner's file go
       variants: [messy_python]             # optional: folders in fixtures/variants/ copied over the repo first
       rules: [...]
 
-Every rule may set `message:` (shown on failure) and `variant:` (run on a fresh repo with that folder on top).
+Every rule may set `message:` (shown on failure), `wants:` (plain words shown in place of a regex) and `variant:` (run on a fresh repo with that folder on top).
 Rules without `variant:` share one repo, so a later rule can look at what an earlier command left behind.
 
 Rule types:
@@ -99,6 +99,14 @@ def read_data(path: Path):
     return yaml.safe_load(path.read_text())
 
 
+def _shown(rule: dict, pattern: str) -> str:
+    """A regex as a learner can read it: the plain text it stands for, or the rule's `wants:`."""
+    text = pattern.removeprefix("^").removesuffix("$")
+    if not re.search(r"\\\w|[][(){}*+?|]", re.sub(r"\\\W", "", text)):
+        return f"`{re.sub(r'\\(.)', r'\1', text)}`"
+    return rule.get("wants", f"/{pattern}/")
+
+
 def _tail(text: str, lines: int = 12) -> str:
     text = re.sub(r"\x1b\[[0-9;]*m", "", text).strip()
     return "\n".join(text.splitlines()[-lines:])
@@ -138,7 +146,7 @@ def _check_data(ctx, rule):
         need = rule["contains"] if isinstance(rule["contains"], list) else [rule["contains"]]
         ok, want = all(n in have for n in need), f"should include {need}"
     elif "matches" in rule:
-        ok, want = value is not None and re.search(rule["matches"], str(value)) is not None, f"should match /{rule['matches']}/"
+        ok, want = value is not None and re.search(rule["matches"], str(value)) is not None, f"should be {_shown(rule, rule['matches'])}"
     elif "one_of" in rule:
         ok, want = value in rule["one_of"], f"should be one of {rule['one_of']}"
     elif "absent" in rule:
@@ -172,9 +180,9 @@ def _check_step(ctx, rule):
         for key, pattern in rule.get(block, {}).items():
             value = (step.get(block) or {}).get(key)
             if value is None or not re.search(pattern, str(value).strip()):
-                return False, f"step `{wanted}`: {block}.{key} should match /{pattern}/, found {value!r}"
+                return False, f"step `{wanted}`: {block}.{key} should be {_shown(rule, pattern)}, found {value!r}"
     if "if" in rule and not re.search(rule["if"], str(step.get("if", ""))):
-        return False, f"step `{wanted}`: `if:` should match /{rule['if']}/, found {step.get('if')!r}"
+        return False, f"step `{wanted}`: `if:` should be {_shown(rule, rule['if'])}, found {step.get('if')!r}"
     if "after" in rule:
         before = find(rule["after"])
         if before is None or before > at:
@@ -186,9 +194,9 @@ def _check_text(ctx, rule):
     text = "\n".join(line for line in (ctx.repo() / rule.get("file", ctx.target)).read_text().splitlines()
                      if not line.lstrip().startswith(("#", "--")))
     if "has" in rule and not re.search(rule["has"], text, re.M):
-        return False, f"the file should contain /{rule['has']}/"
+        return False, f"the file should contain {_shown(rule, rule['has'])}"
     if "lacks" in rule and re.search(rule["lacks"], text, re.M):
-        return False, f"the file should not contain /{rule['lacks']}/"
+        return False, f"the file should not contain {_shown(rule, rule['lacks'])}"
     return True, ""
 
 
@@ -205,9 +213,12 @@ def _check_command(ctx, rule):
                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=TIMEOUT)
     want = rule.get("exit", 0)
     ok = done.returncode != 0 if want == "nonzero" else done.returncode == want
-    if ok and "output" in rule:
-        ok = re.search(rule["output"], done.stdout, re.M) is not None
-    return ok, f"`{rule['cmd']}` ended with exit code {done.returncode}\n{_tail(done.stdout)}"
+    if not ok:
+        expected = "an error" if want == "nonzero" else want
+        return False, f"`{rule['cmd']}` ended with exit code {done.returncode}, expected {expected}\n{_tail(done.stdout)}"
+    if "output" in rule and not re.search(rule["output"], done.stdout, re.M):
+        return False, f"`{rule['cmd']}` ran, but its output is not what this check looks for:\n{_tail(done.stdout)}"
+    return True, ""
 
 
 def _check_triggers(ctx, rule):
@@ -224,7 +235,7 @@ def _check_workflow(ctx, rule):
         env["PATH"] = f"{FIXTURES / rule['fake_bin']}{os.pathsep}{env['PATH']}"
         env["COURSE_FIXTURES"] = str(FIXTURES)
     runs = run_workflow(load_workflow(repo / ctx.target), repo, event=rule.get("event", "push"),
-                        ref=rule.get("ref", "refs/heads/main"), secrets=rule.get("secrets"), env=env)
+                        ref=rule.get("ref"), secrets=rule.get("secrets"), env=env)
     for job, want in rule.get("expect", {}).items():
         if job not in runs:
             return False, f"there is no job named `{job}`"
@@ -235,7 +246,7 @@ def _check_workflow(ctx, rule):
         for job, pattern in rule.get(key, {}).items():
             log = re.sub(r"\x1b\[[0-9;]*m", "", runs[job].log) if job in runs else ""
             if (re.search(pattern, log, re.M) is not None) != wanted:
-                return False, f"the log of `{job}` should {'' if wanted else 'not '}contain /{pattern}/\n{_tail(log)}"
+                return False, f"the log of `{job}` should {'' if wanted else 'not '}contain {_shown(rule, pattern)}\n{_tail(log)}"
     for job, names in rule.get("uploads", {}).items():
         got = runs[job].uploads if job in runs else []
         if sorted(got) != sorted(names):
@@ -261,16 +272,21 @@ def _check_query(ctx, rule):
 def _check_answers(ctx, rule):
     given = read_data(ctx.repo() / ctx.target) or {}
     for tool in rule.get("versions", []):
+        if not given.get(tool):
+            return False, f"run `{tool} --version` and write the number next to `{tool}`"
         try:
             out = subprocess.run([tool, "--version"], env=tool_env(), capture_output=True, text=True, timeout=60).stdout
         except OSError:
             return False, f"`{tool}` is not installed"
         real = re.search(r"\d+\.\d+(\.\d+)?", out)
         if not real or str(given.get(tool, "")) != real.group():
-            return False, f"{tool}: `{tool} --version` does not say {given.get(tool)!r}"
+            return False, f"{tool}: `{tool} --version` does not say {given[tool]!r}"
     for key, want in rule.get("expected", {}).items():
-        if given.get(key) != want:
-            return False, f"the answer for `{key}` is not right yet (found {given.get(key)!r})"
+        found = given.get(key)
+        if isinstance(want, list) and isinstance(found, list) and found != want and sorted(map(str, found)) == sorted(want):
+            return False, f"`{key}` has the right names, but not in the order the task asks for"
+        if found != want:
+            return False, f"the answer for `{key}` is not right yet (found {found!r})"
     return True, ""
 
 
@@ -305,7 +321,7 @@ def _check_act(ctx, rule):
         return False, f"act ended with exit code {done.returncode}\n{_tail(done.stdout)}"
     for key, wanted in (("log", True), ("not_log", False)):
         if key in rule and (re.search(rule[key], done.stdout, re.M) is not None) != wanted:
-            return False, f"the act log should {'' if wanted else 'not '}contain /{rule[key]}/\n{_tail(done.stdout)}"
+            return False, f"the act log should {'' if wanted else 'not '}contain {_shown(rule, rule[key])}\n{_tail(done.stdout)}"
     return True, ""
 
 

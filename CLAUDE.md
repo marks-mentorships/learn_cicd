@@ -56,7 +56,7 @@ The rule types and their fields are listed at the top of `verifier/repo.py`.
 - Every exercise fails on its untouched scaffold and passes with its solution.
 - Check what the file does, not how it is written. Use `workflow`, `triggers`, `command` and `query` first. Use `data` and `step` for what cannot be run here (a cache key, `environment`, `permissions`). Use `text` last.
 - For every check that the learner builds, add one rule on the good repo (green) and one on a broken variant (red). A check that is never red proves nothing.
-- Every rule has a `name` in plain words. Add a `message` when the output alone does not say how to fix it.
+- Every rule has a `name` in plain words. Add a `message` when the output alone does not say how to fix it. A regex with special characters also needs `wants`, the plain words that the learner sees in its place. Neither may give the answer away.
 - Match exit codes and stable words in a tool's output, not whole lines. If you match output, run the tool and copy it.
 - Rules without `variant:` share one repo, in order. `variant:`, `workflow` and `act` rules get a fresh one.
 - The offline runner knows only what the course uses (see the top of `verifier/workflow.py`). If you add an action or an expression, teach it to the runner and compare the result with act.

@@ -3,7 +3,7 @@
 # Goal: write the CI workflow of the stays repo. Use what you learned.
 #
 #   1. It starts on pull requests into main and on pushes to main.
-#      It may only read the code.
+#      It may only read the code: say so at the top of the file.
 #   2. `lint` runs ruff check, ruff format --check, and sqlfluff on
 #      warehouse/models.
 #   3. `test` runs pytest on Python 3.12 and 3.13, and lets both finish.

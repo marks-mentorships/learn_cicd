@@ -12,3 +12,9 @@ def test_average_price_of_nothing_is_zero():
 def test_each_call_starts_a_new_list():
     add_booking(1)
     assert add_booking(2) == [2]
+
+
+def test_the_callers_own_list_grows():
+    bookings = []
+    add_booking(1, bookings)
+    assert bookings == [1]

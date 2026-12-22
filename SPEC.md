@@ -2689,7 +2689,8 @@ file: `originals/stage5/secret_step.yml`
 #   2. Only the step that calls scripts/check_api.py may see it, through its env.
 #   3. Pull requests from forks get no secrets, so that step must run on pushes
 #      only. The tests still run for both events.
-#   4. The workflow only needs to read the code. Say so with `permissions`.
+#   4. The workflow only needs to read the code. Say so with `permissions` at
+#      the top of the workflow.
 #
 # In real life you would also cancel the old token: it stays in the git history.
 #
@@ -2971,7 +2972,8 @@ file: `originals/stage6/act_first_run.yml`
 #
 # actionlint finds nothing wrong here, but the workflow fails when it runs.
 # There are two problems. Run it with act, read the first ❌ line and the lines
-# above it, fix the cause, and run it again.
+# above it, fix the cause, and run it again. dbt looks for dbt_project.yml and
+# profiles.yml in the folder where it runs.
 #
 # You need Docker running, act installed and the image built. The lesson
 # "A real run on your own computer" shows how. No Docker? Press s to skip.
@@ -4064,10 +4066,10 @@ git tag -a "v$version" -m "Release $version"
 - script runs: `bash release.sh` exits 0
 - right version: `git show HEAD:pyproject.toml` exits 0, output matches `^version = "1\.4\.0"$`
 - lock file agrees: `uv lock --check --offline` exits 0
-- changelog: `git show HEAD:CHANGELOG.md` exits 0, output matches `^## 1\.4\.0$`
-- commit message: `git log -1 --format=%s` exits 0, output matches `^Release 1\.4\.0$`
-- annotated tag: `git cat-file -t v1.4.0` exits 0, output matches `^tag$`
-- tag is on the release commit: `test "$(git rev-parse v1.4.0^{commit})" = "$(git rev-parse HEAD)"` exits 0
+- changelog: `! git show HEAD:CHANGELOG.md | grep "^## Unreleased" && git show HEAD:CHANGELOG.md | grep -x "## $(uv version --short)"` exits 0
+- commit message: `test "$(git log -1 --format=%s)" = "Release $(uv version --short)"` exits 0
+- annotated tag: `git cat-file -t "v$(uv version --short)"` exits 0, output matches `^tag$`
+- tag is on the release commit: `test "$(git rev-parse "v$(uv version --short)^{commit}")" = "$(git rev-parse HEAD)"` exits 0
 - nothing left over: `test -z "$(git status --porcelain)"` exits 0
 
 **The untouched scaffold fails because:** The version is still 1.3.0, and there is no commit and no tag.
@@ -4113,7 +4115,8 @@ file: `originals/stage8/release_workflow.yml`
 # Goal: when somebody pushes a tag such as v1.3.0, publish a release.
 #
 #   1. Start on tags that begin with v, and on nothing else.
-#   2. Give the workflow only the permission contents: write. gh needs it.
+#   2. Give the workflow only the permission contents: write, at the top of the
+#      file. gh needs it.
 #   3. In the step "Check the version", stop with an error unless the tag is
 #      the letter v plus the version in pyproject.toml. `uv version --short`
 #      prints that version. GITHUB_REF_NAME holds the tag.
@@ -4272,7 +4275,8 @@ file: `originals/stage9/deploy_script.sh`
 # (a full path). Readers always open $DEPLOY_DIR/current/stays.duckdb.
 #
 # The build step is written for you. It builds into $new, a side folder.
-# After it:
+# The `ln` line above the build is a mistake: it moves the link too early.
+# Take it out. After the build:
 #   1. run the smoke test on the new file:
 #        python scripts/smoke_test.py <path to stays.duckdb>
 #   2. only if it passes, move the file into the folder $release, then point
@@ -4329,7 +4333,8 @@ echo "deployed $VERSION"
 **Passes when all of these hold.**
 
 - first deploy: `DEPLOY_DIR="$PWD/site" VERSION=1.3.0 bash scripts/deploy.sh && test "$(basename "$(readlink site/current)")" = 1.3.0 && python scripts/smoke_test.py site/current/stays.duckdb` exits 0, output matches `4 cities`
-- same version again: `echo stale > site/current/stays.duckdb && DEPLOY_DIR="$PWD/site" VERSION=1.3.0 bash scripts/deploy.sh && test "$(basename "$(readlink site/current)")" = 1.3.0 && test ! -e site/current/1.3.0 && python scripts/smoke_test.py site/current/stays.duckdb` exits 0, output matches `4 cities`
+- same version again: `echo stale > site/current/stays.duckdb && ln -f site/current/stays.duckdb still_open.duckdb && DEPLOY_DIR="$PWD/site" VERSION=1.3.0 bash scripts/deploy.sh && test "$(basename "$(readlink site/current)")" = 1.3.0 && test ! -e site/current/1.3.0 && python scripts/smoke_test.py site/current/stays.duckdb` exits 0, output matches `4 cities`
+- the live file is replaced in one step: `grep -qx stale still_open.duckdb` exits 0. Before the second deploy, the check above also makes `still_open.duckdb`, a hard link to the live file. `cp` writes into that file, `mv` does not
 - new version: `DEPLOY_DIR="$PWD/site" VERSION=1.4.0 bash scripts/deploy.sh && test "$(basename "$(readlink site/current)")" = 1.4.0` exits 0
 - a warehouse without revenue does not go live: `sed "s/,paid,/,pending,/" warehouse/seeds/raw_bookings.csv > b.csv && mv b.csv warehouse/seeds/raw_bookings.csv && ! DEPLOY_DIR="$PWD/site" VERSION=1.5.0 bash scripts/deploy.sh && test "$(basename "$(readlink site/current)")" = 1.4.0` exits 0, output matches `smoke test failed`
 - a failed redeploy keeps the live file: with the revenue gone, `! DEPLOY_DIR="$PWD/site" VERSION=1.4.0 bash scripts/deploy.sh && python scripts/smoke_test.py site/current/stays.duckdb` exits 0, output matches `4 cities`
@@ -4554,7 +4559,7 @@ file: `originals/stage9/full_pipeline.yml`
 # Goal: write the CI workflow of the stays repo. Use what you learned.
 #
 #   1. It starts on pull requests into main and on pushes to main.
-#      It may only read the code.
+#      It may only read the code: say so at the top of the file.
 #   2. `lint` runs ruff check, ruff format --check, and sqlfluff on
 #      warehouse/models.
 #   3. `test` runs pytest on Python 3.12 and 3.13, and lets both finish.
@@ -6576,6 +6581,12 @@ def test_average_price_of_nothing_is_zero():
 def test_each_call_starts_a_new_list():
     add_booking(1)
     assert add_booking(2) == [2]
+
+
+def test_the_callers_own_list_grows():
+    bookings = []
+    add_booking(1, bookings)
+    assert bookings == [1]
 ~~~~
 
 file: `fixtures/variants/slow_tests/tests/test_slow.py`

@@ -3,7 +3,8 @@
 # Goal: when somebody pushes a tag such as v1.3.0, publish a release.
 #
 #   1. Start on tags that begin with v, and on nothing else.
-#   2. Give the workflow only the permission contents: write. gh needs it.
+#   2. Give the workflow only the permission contents: write, at the top of the
+#      file. gh needs it.
 #   3. In the step "Check the version", stop with an error unless the tag is
 #      the letter v plus the version in pyproject.toml. `uv version --short`
 #      prints that version. GITHUB_REF_NAME holds the tag.

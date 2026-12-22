@@ -131,6 +131,7 @@ stages:
         name: only these families
         path: [tool, ruff, lint, select]
         matches: ^\[('(E|F|I|B|UP)'(, )?){5}\]$
+        wants: the five families E, F, I, B and UP, and no other
       - type: command
         name: long lines in tests
         cmd: ruff check tests
@@ -140,6 +141,7 @@ stages:
         name: nothing else ignored
         path: [tool, ruff, lint, per-file-ignores]
         matches: '^\{''[^'']*tests[^'']*'': \[''E501''\]\}$'
+        wants: one pattern for tests/ that ignores E501 only
       - type: data
         name: no rule switched off
         path: [tool, ruff, lint, ignore]
@@ -179,6 +181,7 @@ stages:
         name: dbt builtins
         path: ['sqlfluff:templater:jinja', apply_dbt_builtins]
         matches: (?i)^true$
+        wants: "true"
       - type: command
         name: good models pass
         cmd: sqlfluff lint warehouse/models
@@ -188,6 +191,7 @@ stages:
         variant: bad_sql
         exit: 1
         output: CP01.*lower
+        message: With your settings, sqlfluff must report that keywords must be lower case.
   - id: sqlfluff_fix
     title: Clean a dbt model
     type: exercise
@@ -283,6 +287,7 @@ stages:
         name: clean repo passes
         cmd: pre-commit run --all-files --verbose
         output: (?s)sqlfluff.*Passed
+        message: The sqlfluff hook must run and pass on the clean repo.
       - type: command
         name: bad model is caught
         cmd: pre-commit run sqlfluff-lint --all-files
@@ -363,9 +368,11 @@ stages:
         name: fixed file is committed
         cmd: git show HEAD:stays/greet.py | head -3; git log -1 --format=%s
         output: \A(?![\s\S]*import os)[\s\S]*^Add greeting$
+        message: The last commit must be `Add greeting`, and in it stays/greet.py must have no unused import.
       - type: text
         name: hook is not skipped
         lacks: --no-verify|\bSKIP=|commit -\w*n
+        wants: --no-verify, -n or SKIP
     quiz: quiz/stage2.yaml
 - id: stage_3_tests
   title: Stage 3 — Tests for data code
@@ -418,6 +425,7 @@ stages:
         name: at least 5 cases pass
         cmd: pytest -q tests/test_cities.py
         output: ^([5-9]|\d{2,}) passed
+        message: The test needs at least 5 cases, and all must pass.
       - type: command
         name: catch a missed capital
         cmd: pytest -q tests/test_cities.py
@@ -483,17 +491,20 @@ stages:
         cmd: pytest -q
         variant: slow_tests
         output: ^2 passed, 1 deselected
+        message: A plain `pytest` should run the 2 quick tests and leave out the slow one.
       - type: command
         name: slow tests run on request
         cmd: pytest -q -m slow
         variant: slow_tests
         output: ^1 passed, 2 deselected
+        message: "`pytest -m slow` should run only the slow test."
       - type: command
         name: unknown marker is an error
         cmd: pytest -q
         variant: typo_marker
         exit: nonzero
         output: slwo.* not found in `markers`
+        message: A misspelled marker must stop pytest with an error.
       - type: command
         name: no warnings
         cmd: pytest -q -W error
@@ -621,6 +632,7 @@ stages:
         name: daily at 02:00 UTC
         path: ['on', schedule, 0, cron]
         matches: ^0?0 0?2 \* \* \*$
+        wants: a cron line for 02:00 every day
       - type: data
         name: time is in UTC
         path: ['on', schedule, 0, timezone]
@@ -658,6 +670,7 @@ stages:
         ref: refs/pull/7/merge
         expect: {lint: success, test: success}
         log: {lint: All checks passed, test: '(?s)testing (feature|7/merge|refs/pull/7/merge)\s.*2 passed'}
+        wants: "the line `testing` with the branch name, then `2 passed`"
       - type: workflow
         name: broken test is red
         event: pull_request
@@ -768,11 +781,13 @@ stages:
         job: test
         uses: astral-sh/setup-uv
         with: {python-version: '^\$\{\{\s*matrix\.python-version\s*\}\}$'}
+        wants: "the value `matrix.python-version`, inside ${{ }}"
       - type: workflow
         name: the job runs
         event: pull_request
         expect: {test: success}
         log: {test: '(?s)(2 passed.*){3}'}
+        wants: "`2 passed` three times, once for each version"
   - id: cache_secrets_artifacts
     title: Caches, secrets and artifacts
     type: lesson
@@ -796,16 +811,19 @@ stages:
         job: hooks
         uses: actions/cache
         with: {path: '^~/\.cache/pre-commit/?$'}
+        wants: the folder where pre-commit keeps its tools
       - type: step
         name: cache key
         job: hooks
         uses: actions/cache
         with: {key: '^pre-commit-\$\{\{\s*runner\.os\s*\}\}-\$\{\{\s*hashFiles\(\s*''(\*\*/)?\.pre-commit-config\.yaml''\s*\)\s*\}\}$'}
+        wants: "pre-commit-, the system of the runner, a dash, and the hash of .pre-commit-config.yaml"
       - type: step
         name: fallback key
         job: hooks
         uses: actions/cache
         with: {restore-keys: '^pre-commit-\$\{\{\s*runner\.os\s*\}\}-$'}
+        wants: the start of the key, up to the dash before the hash
       - type: step
         name: cache comes first
         job: hooks
@@ -816,6 +834,7 @@ stages:
         event: pull_request
         expect: {hooks: success}
         log: {hooks: ruff check.*Passed}
+        wants: the ruff check hook, ending in Passed
   - id: secret_step
     title: Give a secret to one step
     type: exercise
@@ -832,11 +851,13 @@ stages:
       - type: command
         name: token is gone
         cmd: '! grep -n stays_live .github/workflows/api.yml'
-        message: Delete the token. A comment is still in the file.
+        message: The token is still in the file. Delete it everywhere, also in comments.
       - type: text
         name: one step has the secret
+        has: secrets\.BOOKING_API_TOKEN
         lacks: (?s)secrets\.BOOKING_API_TOKEN.*secrets\.BOOKING_API_TOKEN
         message: Only the step that calls scripts/check_api.py may see the token.
+        wants: a second secrets.BOOKING_API_TOKEN
       - type: data
         name: not for the whole workflow
         path: [env, BOOKING_API_TOKEN]
@@ -852,6 +873,7 @@ stages:
         job: api
         run: check_api
         env: {BOOKING_API_TOKEN: '^\$\{\{\s*secrets\.BOOKING_API_TOKEN\s*\}\}$'}
+        wants: the secret BOOKING_API_TOKEN, inside ${{ }}
       - type: data
         name: read-only
         path: [permissions]
@@ -869,6 +891,7 @@ stages:
         expect: {api: success}
         log: {api: 2 passed}
         not_log: {api: BOOKING_API_TOKEN is empty|token found}
+        wants: any output of scripts/check_api.py
   - id: pass_artifact
     title: Pass a file between jobs
     type: exercise
@@ -893,6 +916,7 @@ stages:
         expect: {build: success, report: success}
         uploads: {build: [warehouse]}
         log: {report: 'Hanoi: \d+'}
+        wants: "`Hanoi:` and a number"
       - type: workflow
         name: no report from a failed build
         event: workflow_dispatch
@@ -927,6 +951,7 @@ stages:
         name: warehouse builds in act
         job: warehouse
         log: Completed successfully
+        message: dbt looks for dbt_project.yml and profiles.yml in the folder where it runs.
   - id: act_event_secret
     title: Choose the event and pass a secret
     type: exercise
@@ -943,10 +968,12 @@ stages:
         name: only the name of the secret
         lacks: (-s|--secret)[ =]*["']?BOOKING_API_TOKEN=
         message: Write -s BOOKING_API_TOKEN without a value.
+        wants: the value of the secret
       - type: text
         name: only api.yml
         has: (-W|--workflows)[ =]\S*api\.yml
         message: Use -W to run only .github/workflows/api.yml.
+        wants: -W with the path of api.yml
       - type: act_script
         name: act runs the job
         cmd: bash run_act.sh
@@ -974,6 +1001,7 @@ stages:
         name: count declares the output
         path: [jobs, count, outputs, rows]
         matches: steps\.[\w-]+\.outputs\.rows
+        wants: the output `rows` of a step
       - type: data
         name: publish waits for count
         path: [jobs, publish, needs]
@@ -1043,22 +1071,26 @@ stages:
         name: good data passes
         cmd: cd warehouse && dbt build
         output: 'Done\. PASS=1[1-9] '
+        message: Every model and test must pass.
       - type: command
         name: duplicate booking fails
         cmd: cd warehouse && dbt build
         variant: duplicate_booking
         exit: 1
         output: in test unique
+        message: A booking that is in the file twice must fail a unique test.
       - type: command
         name: missing listing fails
         cmd: cd warehouse && dbt build
         variant: orphan_booking
         exit: 1
         output: in test relationships
+        message: A booking for a listing that does not exist must fail a relationships test.
       - type: command
         name: not_null is there
         cmd: cd warehouse && dbt ls --resource-type test
         output: not_null_fct_bookings_booking_id
+        message: booking_id needs a not_null test.
   - id: dbt_job
     title: Build the warehouse in CI
     type: exercise
@@ -1111,6 +1143,7 @@ stages:
         name: script runs
         cmd: bash slim_ci.sh
         output: Done\. PASS=3 WARN=0 ERROR=0
+        message: The ci build should cover only the changed model and its 2 tests.
       - type: command
         name: manifest is saved
         cmd: test -f prod-state/manifest.json
@@ -1133,6 +1166,7 @@ stages:
         name: dbt picks the changed models
         has: state:modified[\w.]*\+
         message: Select the changed models and everything after them, not a model by name.
+        wants: the selector for modified models, with a plus sign after it
   - id: slim_job
     title: Slim CI in a workflow
     type: exercise
@@ -1151,13 +1185,15 @@ stages:
         name: permissions
         path: [permissions]
         equals: {contents: read, actions: read}
+        message: Set permissions at the top of the workflow.
       - type: workflow
         name: only the changed model is built
         event: pull_request
         fake_bin: bin
         expect: {warehouse: success}
         log: {warehouse: '(?s)ci\.city_revenue.*Done\. PASS=3 WARN=0 ERROR=0'}
-        not_log: {warehouse: (ci|dev|prod)\.fct_bookings}
+        not_log: {warehouse: '\.fct_bookings'}
+        wants: a build of city_revenue in the schema ci, and PASS=3 for the model and its 2 tests
       - type: workflow
         name: a broken change is red
         event: pull_request
@@ -1169,6 +1205,7 @@ stages:
         name: dbt picks the changed models
         has: state:modified[\w.]*\+
         message: Select the changed models and everything after them, not a model by name.
+        wants: the selector for modified models, with a plus sign after it
     quiz: quiz/stage7.yaml
 - id: stage_8_release
   title: Stage 8 — Branch rules and releases
@@ -1245,26 +1282,27 @@ stages:
         name: right version
         cmd: git show HEAD:pyproject.toml
         output: ^version = "1\.4\.0"$
-        message: A new model that changes nothing for existing readers is a minor release.
+        message: "This is not the right next version. Read the news under Unreleased again: must readers change something, is something new, or is it only a fix?"
       - type: command
         name: lock file agrees
         cmd: uv lock --check --offline
       - type: command
         name: changelog
-        cmd: git show HEAD:CHANGELOG.md
-        output: ^## 1\.4\.0$
+        cmd: '! git show HEAD:CHANGELOG.md | grep "^## Unreleased" && git show HEAD:CHANGELOG.md | grep -x "## $(uv version --short)"'
+        message: The heading `## Unreleased` must become the new version.
       - type: command
         name: commit message
-        cmd: git log -1 --format=%s
-        output: ^Release 1\.4\.0$
+        cmd: test "$(git log -1 --format=%s)" = "Release $(uv version --short)"
+        message: "The message must be the word Release and the new version."
       - type: command
         name: annotated tag
-        cmd: git cat-file -t v1.4.0
+        cmd: git cat-file -t "v$(uv version --short)"
         output: ^tag$
-        message: Use git tag -a.
+        message: The release needs a tag with the letter v and the version of pyproject.toml, made with git tag -a.
       - type: command
         name: tag is on the release commit
-        cmd: test "$(git rev-parse v1.4.0^{commit})" = "$(git rev-parse HEAD)"
+        cmd: test "$(git rev-parse "v$(uv version --short)^{commit}")" = "$(git rev-parse HEAD)"
+        message: Create the tag after the commit.
       - type: command
         name: nothing left over
         cmd: test -z "$(git status --porcelain)"
@@ -1301,12 +1339,14 @@ stages:
         name: permissions
         path: [permissions]
         equals: {contents: write}
+        message: Set permissions at the top of the workflow, and give nothing else.
       - type: workflow
         name: matching tag is released
         fake_bin: bin
         ref: refs/tags/v1.3.0
         expect: {release: success}
         log: {release: '(?s)2 passed.*gh release create v1\.3\.0'}
+        wants: "`2 passed`, and after it the release of v1.3.0"
       - type: workflow
         name: wrong tag is refused
         fake_bin: bin
@@ -1346,10 +1386,14 @@ stages:
         output: 4 cities
       - type: command
         name: same version again
-        cmd: echo stale > site/current/stays.duckdb && DEPLOY_DIR="$PWD/site" VERSION=1.3.0 bash scripts/deploy.sh && test "$(basename
+        cmd: echo stale > site/current/stays.duckdb && ln -f site/current/stays.duckdb still_open.duckdb && DEPLOY_DIR="$PWD/site" VERSION=1.3.0 bash scripts/deploy.sh && test "$(basename
           "$(readlink site/current)")" = 1.3.0 && test ! -e site/current/1.3.0 && python scripts/smoke_test.py site/current/stays.duckdb
         output: 4 cities
         message: The second deploy must replace the file in the release folder.
+      - type: command
+        name: the live file is replaced in one step
+        cmd: grep -qx stale still_open.duckdb
+        message: A reader who has the old file open must keep the old file. mv replaces the file in one step. cp writes into it.
       - type: command
         name: new version
         cmd: DEPLOY_DIR="$PWD/site" VERSION=1.4.0 bash scripts/deploy.sh && test "$(basename "$(readlink site/current)")" = 1.4.0
@@ -1358,17 +1402,17 @@ stages:
         cmd: sed "s/,paid,/,pending,/" warehouse/seeds/raw_bookings.csv > b.csv && mv b.csv warehouse/seeds/raw_bookings.csv && ! DEPLOY_DIR="$PWD/site"
           VERSION=1.5.0 bash scripts/deploy.sh && test "$(basename "$(readlink site/current)")" = 1.4.0
         output: smoke test failed
-        message: The smoke test must stop the deploy, and current must stay at 1.4.0.
+        message: When the smoke test fails, the script must end with an error, and current must stay at 1.4.0. set -e does not stop at a command that fails before &&.
       - type: command
         name: a failed redeploy keeps the live file
         cmd: '! DEPLOY_DIR="$PWD/site" VERSION=1.4.0 bash scripts/deploy.sh && python scripts/smoke_test.py site/current/stays.duckdb'
         output: 4 cities
-        message: Deploying the live version again must not touch its file until the new one passes the smoke test.
+        message: When you deploy the live version again and the smoke test fails, the script must end with an error, and the live file must stay as it was.
       - type: command
         name: failed build does not go live
         cmd: git checkout -q warehouse/seeds && echo "select broken from nowhere" > warehouse/models/marts/city_revenue.sql && ! DEPLOY_DIR="$PWD/site"
           VERSION=1.6.0 bash scripts/deploy.sh && test "$(basename "$(readlink site/current)")" = 1.4.0
-        message: A failed build must stop the script, and current must stay at 1.4.0.
+        message: When the build fails, the script must end with an error, and current must stay at 1.4.0.
   - id: deploy_from_ci
     title: Let CI do the deploy
     type: lesson
@@ -1453,6 +1497,7 @@ stages:
         name: read-only
         path: [permissions]
         equals: {contents: read}
+        message: Set permissions at the top of the workflow.
       - type: data
         name: two Python versions
         path: [jobs, test, strategy, matrix, python-version]

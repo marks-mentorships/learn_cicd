@@ -4,7 +4,8 @@
 #
 # actionlint finds nothing wrong here, but the workflow fails when it runs.
 # There are two problems. Run it with act, read the first ❌ line and the lines
-# above it, fix the cause, and run it again.
+# above it, fix the cause, and run it again. dbt looks for dbt_project.yml and
+# profiles.yml in the folder where it runs.
 #
 # You need Docker running, act installed and the image built. The lesson
 # "A real run on your own computer" shows how. No Docker? Press s to skip.

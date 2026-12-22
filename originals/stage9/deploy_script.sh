@@ -6,7 +6,8 @@
 # (a full path). Readers always open $DEPLOY_DIR/current/stays.duckdb.
 #
 # The build step is written for you. It builds into $new, a side folder.
-# After it:
+# The `ln` line above the build is a mistake: it moves the link too early.
+# Take it out. After the build:
 #   1. run the smoke test on the new file:
 #        python scripts/smoke_test.py <path to stays.duckdb>
 #   2. only if it passes, move the file into the folder $release, then point

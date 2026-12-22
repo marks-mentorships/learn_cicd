@@ -266,9 +266,11 @@ def _read_pairs(path: Path) -> dict:
     return dict(line.split("=", 1) for line in path.read_text().splitlines() if "=" in line)
 
 
-def run_workflow(workflow: dict, repo: Path, *, event: str = "push", ref: str = "refs/heads/main",
+def run_workflow(workflow: dict, repo: Path, *, event: str = "push", ref: str | None = None,
                  secrets: dict | None = None, env: dict | None = None) -> dict[str, JobRun]:
     """Run every job in `needs` order. Returns one JobRun per job id."""
+    # on GitHub a pull request runs on its test merge, never on refs/heads/main
+    ref = ref or ("refs/pull/7/merge" if event == "pull_request" else "refs/heads/main")
     runs: dict[str, JobRun] = {}
     jobs = workflow.get("jobs") or {}
     github = {"event_name": event, "ref": ref, "ref_name": ref.split("/", 2)[-1], "sha": "a" * 40,
