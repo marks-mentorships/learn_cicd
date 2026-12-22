@@ -23,7 +23,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <p><img alt="Readers open site/current. The link current moves from release 1.3.0 to 1.4.0 after the smoke test passes, and a dashed arrow shows the way back to 1.3.0." src="../../images/stage9/safe_deploys/releases.png" /></p>
 <h2>The five moves</h2>
 <ol>
-<li><strong>Build aside.</strong> Build the new version in its own folder, next to the old one.</li>
+<li><strong>Build aside.</strong> Build the new version away from the file that readers use.</li>
 <li><strong>Smoke test.</strong> Ask the finished result a few quick questions.</li>
 <li><strong>Switch.</strong> Point <code>current</code> at the new folder.</li>
 <li><strong>Stop on failure.</strong> If the build or the test fails, do not switch. Readers notice nothing.</li>
@@ -101,11 +101,22 @@ basename &quot;$(readlink site/current)&quot;
 </code></pre>
 <p>The switch takes a very short moment, but it may not be one single step. On a Mac, <code>ln -f</code> removes the old link and then makes the new one. A reader who opens the file exactly in between gets an error.</p>
 <h2>Run it twice</h2>
-<p>A deploy gets repeated: the network drops, or someone presses <strong>Re-run</strong>. A second run of the same version must work and give the same result. So the script empties the release folder before it builds:</p>
-<pre><code class="language-bash">rm -rf &quot;$release&quot;
+<p>A deploy gets repeated: the network drops, or someone presses <strong>Re-run</strong>. A second run of the same version must work and give the same result. It must also be safe when that version is the live one.</p>
+<p>So the script never builds in the folder that readers use. It builds in a side folder, and moves only the tested file into the release folder:</p>
+<pre><code class="language-bash">new=&quot;$DEPLOY_DIR/releases/.new&quot;
+release=&quot;$DEPLOY_DIR/releases/$VERSION&quot;
+rm -rf &quot;$new&quot;
+mkdir -p &quot;$new&quot;
+# build into &quot;$new/stays.duckdb&quot; and smoke test it here
 mkdir -p &quot;$release&quot;
+mv &quot;$new/stays.duckdb&quot; &quot;$release/stays.duckdb&quot;
 </code></pre>
-<p>This has a limit. If that version is the one behind <code>current</code>, <code>rm -rf</code> deletes the file that readers are using. A build that then fails leaves them with a broken file. The promise &ldquo;readers notice nothing&rdquo; holds for a <strong>new</strong> version. Give every change a new version number, and do not rebuild the live one.</p>
+<ul>
+<li><code>rm -rf "$new"</code> clears what a dead run left behind.</li>
+<li><code>mv</code> inside one disk replaces the old file in one step. A reader gets the old file or the new one.</li>
+<li>If the build or the smoke test fails, <code>mv</code> never runs. The live file stays as it was.</li>
+</ul>
+<p>Give every change a new version number anyway. A rebuilt release replaces its old file, so you cannot go back to it.</p>
 <h2>A script must stop at the first failure</h2>
 <p>A shell script runs the next line even when the line before failed. So a script can fail its smoke test and still switch. This line changes that:</p>
 <pre><code class="language-bash">set -euo pipefail

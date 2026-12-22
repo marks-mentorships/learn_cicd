@@ -1,7 +1,7 @@
 """Walk the whole course with the real CLI: every solution passes, every untouched scaffold fails.
 
 The solution for exercises/<path> is solutions/<path>. It all runs in a temporary copy of the course,
-so it never touches your progress or your exercise files. One exercise: pytest -q tests -k <item id>
+so it never touches your progress or your exercise files. One exercise: pytest -q 'tests/test_engine_smoke.py::test_exercise[<item id>]'
 """
 
 import os

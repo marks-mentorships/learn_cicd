@@ -53,7 +53,7 @@ questions:
       d: "Switch `current` first so the retry is quicker"
     answer: b
     explanation: |
-      Deploys get repeated. The script empties the folder of that version and builds it again. Do not do this to the version that is live: it would delete the file readers use.
+      Deploys get repeated. The script clears the side folder, builds there again and tests. Only then does it move the file into the release folder, so a repeat is safe even for the live version.
     related_item: deploy_script
 
   - id: stage9_05
@@ -67,7 +67,7 @@ questions:
       d: "Point `current` at the folder of 1.3.0"
     answer: d
     explanation: |
-      The old release is still there, so moving the link is enough. Nothing has to be built. Rebuilding 1.4.0 would empty the live folder first.
+      The old release is still there, so moving the link is enough. Nothing has to be built. Rebuilding 1.4.0 would give you the wrong numbers again.
     related_item: safe_deploys
 
   - id: stage9_06

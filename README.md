@@ -134,11 +134,11 @@ cd playground/first_workflow
 3. SQL
 4. Python
 5. Docker
-6. The tool courses, in any order. **This is one of them.**
+6. The tool courses, in any order, such as [Snowflake](https://github.com/marks-mentorships/learn_snowflake) and [AI agents](https://github.com/marks-mentorships/learn_ai_agents). **This is one of them.**
 7. The capstone, where you put everything together
 
 Courses without a link are part of the same series. See [marks-mentorships on GitHub](https://github.com/marks-mentorships) for the ones that are out.
 
 ## For contributors
 
-[CLAUDE.md](CLAUDE.md) is the authoring guide. [SPEC.md](SPEC.md) is the design: every item, its task, its check and its solution.
+The course runs on [learn_engine](https://github.com/marks-mentorships/learn_engine). [CLAUDE.md](CLAUDE.md) is the authoring guide. [SPEC.md](SPEC.md) is the design: every item, its task, its check and its solution.

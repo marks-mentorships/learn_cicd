@@ -654,7 +654,7 @@ select = ["E", "F", "I", "B", "UP"]
 
 **Diagram.** Three boxes: the model with `{{ ref('stg_bookings') }}`, the SQL after templating with a plain table name, and the list of rule messages. The linter reads the middle box.
 
-**Worked example.** `SELECT city, revenue from {{ ref('city_revenue') }}` gives a CP01 message (keywords must have the same case). `sqlfluff fix` corrects it.
+**Worked example.** `SELECT city, revenue from {{ ref('city_revenue') }}` gives a CP01 message (`Keywords must be lower case.`) and an LT09 message. `sqlfluff fix` corrects it.
 
 ### 1.5 `sqlfluff_config` — Set up sqlfluff (exercise)
 
@@ -672,8 +672,9 @@ file: `originals/stage1/sqlfluff_config.cfg`
 # Goal: write the .sqlfluff file for this dbt project.
 #
 #   1. The SQL is for DuckDB.
-#   2. Models contain Jinja. Use the jinja templater, and switch on the dbt
-#      builtins so that ref() is known.
+#   2. Models contain Jinja. Name the jinja templater, and set its dbt
+#      builtins, which make ref() known, to true. Both are the defaults:
+#      writing them down shows readers that you rely on them.
 #   3. Lines may be 88 characters long.
 #   4. Keywords are written in lower case.
 #
@@ -2134,7 +2135,7 @@ jobs:
 - both jobs do their work: offline run, event `pull_request`, ref `refs/pull/7/merge`: `lint` success, `test` success; log of `lint` matches `All checks passed`; log of `test` matches `(?s)testing (feature|7/merge|refs/pull/7/merge)\s.*2 passed`
 - broken test is red: offline run, event `pull_request` on a fresh repo with `bad_test`: `test` failure
 
-**The untouched scaffold fails because:** actionlint reports the mistakes, starting with the duplicate `run` key.
+**The untouched scaffold fails because:** actionlint reports the mistakes, starting with the unknown event `pull_requests`. The duplicate `run` key comes last.
 
 **Hints.**
 
@@ -3590,9 +3591,9 @@ The path of the artifact starts at the top of the repo, not in the working direc
 6. In this course ci and prod are two schemas in one DuckDB file, because deferred tables must be readable from the CI connection. In a cloud warehouse they are two schemas or databases in one account
 7. What it misses: changed data. Run the full build on a schedule
 
-**Diagram.** The model graph with city_revenue circled (changed). Solid arrows inside ci, and one dashed arrow from ci.city_revenue back to prod.fct_bookings, labelled `--defer`.
+**Diagram.** The model graph with city_revenue circled (changed). Only city_revenue is built in ci, and one dashed arrow from ci.city_revenue back to prod.fct_bookings, labelled `--defer`.
 
-**Worked example.** Add one column to city_revenue. `dbt ls --select state:modified+` prints one model and its two tests, instead of 21 nodes.
+**Worked example.** Add one column to city_revenue. `dbt ls --select state:modified+ --state ../prod-state` prints one model and its two tests, instead of 21 nodes.
 
 ### 7.6 `slim_commands` — Build one changed model (exercise)
 
@@ -4231,7 +4232,7 @@ Write one or two questions per topic (8 to 12 in all).
 1. What production is here: a folder of releases with a link named `current` that readers open. In your job it may be a warehouse schema, a bucket or a server
 2. Build the new version next to the old one
 3. Smoke test: a few quick questions on the finished result
-4. Switch: one small step that readers cannot catch halfway
+4. Switch: one short step (`ln -sfn` on a Mac is not a single step)
 5. If anything fails before the switch, nobody notices
 6. Run it twice: the result is the same
 7. Going back: point `current` at the release before
@@ -4258,27 +4259,32 @@ file: `originals/stage9/deploy_script.sh`
 # The script gets two variables: VERSION, and DEPLOY_DIR, the production folder
 # (a full path). Readers always open $DEPLOY_DIR/current/stays.duckdb.
 #
-# The build step is written for you. After it:
+# The build step is written for you. It builds into $new, a side folder.
+# After it:
 #   1. run the smoke test on the new file:
 #        python scripts/smoke_test.py <path to stays.duckdb>
-#   2. only if it passes, point the link $DEPLOY_DIR/current at the new release
+#   2. only if it passes, move the file into the folder $release, then point
+#      the link $DEPLOY_DIR/current at $release
 #   3. deploying the same version twice must work
 #
 # If the build or the smoke test fails, the script must end with an error, and
-# `current` must still point to the old release.
+# the file that readers open must not change, even when you deploy the live
+# version again.
 #
 # Try it:
+#     source .venv/bin/activate
 #     uv run cicd-lab deploy_script
 #     cd playground/deploy_script && DEPLOY_DIR=$PWD/site VERSION=1.3.0 bash scripts/deploy.sh; ls -l site
 # Check it: press v in cicd-learn.
 
 release="$DEPLOY_DIR/releases/$VERSION"
-rm -rf "$release"
-mkdir -p "$release"
+new="$DEPLOY_DIR/releases/.new"
+rm -rf "$new"
+mkdir -p "$new"
 ln -sfn "$release" "$DEPLOY_DIR/current"
 
 cd warehouse
-STAYS_DB="$release/stays.duckdb" dbt build --target prod
+STAYS_DB="$new/stays.duckdb" dbt build --target prod
 cd ..
 
 echo "deployed $VERSION"
@@ -4292,14 +4298,17 @@ file: `solutions/stage9/deploy_script.sh`
 set -euo pipefail
 
 release="$DEPLOY_DIR/releases/$VERSION"
-rm -rf "$release"
-mkdir -p "$release"
+new="$DEPLOY_DIR/releases/.new"
+rm -rf "$new"
+mkdir -p "$new"
 
 cd warehouse
-STAYS_DB="$release/stays.duckdb" dbt build --target prod
+STAYS_DB="$new/stays.duckdb" dbt build --target prod
 cd ..
 
-python scripts/smoke_test.py "$release/stays.duckdb"
+python scripts/smoke_test.py "$new/stays.duckdb"
+mkdir -p "$release"
+mv "$new/stays.duckdb" "$release/stays.duckdb"
 ln -sfn "$release" "$DEPLOY_DIR/current"
 
 echo "deployed $VERSION"
@@ -4312,6 +4321,7 @@ echo "deployed $VERSION"
 - new version: `DEPLOY_DIR="$PWD/site" VERSION=1.4.0 bash scripts/deploy.sh && test "$(basename "$(readlink site/current)")" = 1.4.0` exits 0
 - a warehouse without revenue does not go live: `sed "s/,paid,/,pending,/" warehouse/seeds/raw_bookings.csv > b.csv && mv b.csv warehouse/seeds/raw_bookings.csv && ! DEPLOY_DIR="$PWD/site" VERSION=1.5.0 bash scripts/deploy.sh && test "$(basename "$(readlink site/current)")" = 1.4.0` exits 0, output matches `smoke test failed`
 - failed build does not go live: `git checkout -q warehouse/seeds && echo "select broken from nowhere" > warehouse/models/marts/city_revenue.sql && ! DEPLOY_DIR="$PWD/site" VERSION=1.6.0 bash scripts/deploy.sh && test "$(basename "$(readlink site/current)")" = 1.4.0` exits 0
+- a failed redeploy keeps the live file: with the revenue gone, `! DEPLOY_DIR="$PWD/site" VERSION=1.4.0 bash scripts/deploy.sh && python scripts/smoke_test.py site/current/stays.duckdb` exits 0, output matches `4 cities`
 
 **The untouched scaffold fails because:** The link moves before the build, there is no smoke test, and a failed build does not stop the script.
 
@@ -4322,18 +4332,20 @@ file: `hints/stage9/deploy_script.md`
 ~~~~markdown
 ## Hint 1
 
-Two things are in the wrong place or missing: when the link moves, and what the script does after a command fails.
+Look at three things: when the link moves, how the new file gets from `$new` to `$release`, and what the script does after a command fails.
 
 ## Hint 2
 
-`set -euo pipefail` at the top stops the script at the first failure. Move the `ln` line below the smoke test.
+`set -euo pipefail` at the top stops the script at the first failure. Smoke test the file in `$new`, then use `mkdir -p`, `mv` and `ln`, in that order. Move the `ln` line below the smoke test.
 
 ## Hint 3
 
 Start with `set -euo pipefail`. End with:
 
 ```bash
-python scripts/smoke_test.py "$release/stays.duckdb"
+python scripts/smoke_test.py "$new/stays.duckdb"
+mkdir -p "$release"
+mv "$new/stays.duckdb" "$release/stays.duckdb"
 ln -sfn "$release" "$DEPLOY_DIR/current"
 
 echo "deployed $VERSION"
@@ -5774,7 +5786,8 @@ Data repo for a small homestay booking app in Hanoi. Guests book listings. Every
 - `stays/`: Python helpers that clean raw values
 - `tests/`: pytest tests for those helpers
 - `warehouse/`: a dbt project that runs on DuckDB
-- `.github/workflows/`: the checks that GitHub Actions runs
+
+The checks that GitHub Actions runs go in `.github/workflows/`. The course has you write them.
 ~~~~
 
 file: `fixtures/stays/pyproject.toml`
@@ -6432,14 +6445,17 @@ file: `fixtures/variants/deploy_kit/scripts/deploy.sh`
 set -euo pipefail
 
 release="$DEPLOY_DIR/releases/$VERSION"
-rm -rf "$release"
-mkdir -p "$release"
+new="$DEPLOY_DIR/releases/.new"
+rm -rf "$new"
+mkdir -p "$new"
 
 cd warehouse
-STAYS_DB="$release/stays.duckdb" dbt build --target prod
+STAYS_DB="$new/stays.duckdb" dbt build --target prod
 cd ..
 
-python scripts/smoke_test.py "$release/stays.duckdb"
+python scripts/smoke_test.py "$new/stays.duckdb"
+mkdir -p "$release"
+mv "$new/stays.duckdb" "$release/stays.duckdb"
 ln -sfn "$release" "$DEPLOY_DIR/current"
 
 echo "deployed $VERSION"

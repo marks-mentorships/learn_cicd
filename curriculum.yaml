@@ -916,6 +916,10 @@ stages:
         name: only the name of the secret
         lacks: act .*BOOKING_API_TOKEN=
         message: Write -s BOOKING_API_TOKEN without a value.
+      - type: text
+        name: only api.yml
+        has: (-W|--workflows)[ =]\S*api\.yml
+        message: Use -W to run only .github/workflows/api.yml.
       - type: act_script
         name: act runs the job
         cmd: bash run_act.sh
@@ -1308,6 +1312,11 @@ stages:
           VERSION=1.5.0 bash scripts/deploy.sh && test "$(basename "$(readlink site/current)")" = 1.4.0
         output: smoke test failed
         message: The smoke test must stop the deploy, and current must stay at 1.4.0.
+      - type: command
+        name: a failed redeploy keeps the live file
+        cmd: '! DEPLOY_DIR="$PWD/site" VERSION=1.4.0 bash scripts/deploy.sh && python scripts/smoke_test.py site/current/stays.duckdb'
+        output: 4 cities
+        message: Deploying the live version again must not touch its file until the new one passes the smoke test.
       - type: command
         name: failed build does not go live
         cmd: git checkout -q warehouse/seeds && echo "select broken from nowhere" > warehouse/models/marts/city_revenue.sql && ! DEPLOY_DIR="$PWD/site"

@@ -15,7 +15,7 @@ A link (a symbolic link) is a small file that says "look over there". In your jo
 
 ## The five moves
 
-1. **Build aside.** Build the new version in its own folder, next to the old one.
+1. **Build aside.** Build the new version away from the file that readers use.
 2. **Smoke test.** Ask the finished result a few quick questions.
 3. **Switch.** Point `current` at the new folder.
 4. **Stop on failure.** If the build or the test fails, do not switch. Readers notice nothing.
@@ -136,14 +136,25 @@ The switch takes a very short moment, but it may not be one single step. On a Ma
 
 ## Run it twice
 
-A deploy gets repeated: the network drops, or someone presses **Re-run**. A second run of the same version must work and give the same result. So the script empties the release folder before it builds:
+A deploy gets repeated: the network drops, or someone presses **Re-run**. A second run of the same version must work and give the same result. It must also be safe when that version is the live one.
+
+So the script never builds in the folder that readers use. It builds in a side folder, and moves only the tested file into the release folder:
 
 ```bash
-rm -rf "$release"
+new="$DEPLOY_DIR/releases/.new"
+release="$DEPLOY_DIR/releases/$VERSION"
+rm -rf "$new"
+mkdir -p "$new"
+# build into "$new/stays.duckdb" and smoke test it here
 mkdir -p "$release"
+mv "$new/stays.duckdb" "$release/stays.duckdb"
 ```
 
-This has a limit. If that version is the one behind `current`, `rm -rf` deletes the file that readers are using. A build that then fails leaves them with a broken file. The promise "readers notice nothing" holds for a **new** version. Give every change a new version number, and do not rebuild the live one.
+- `rm -rf "$new"` clears what a dead run left behind.
+- `mv` inside one disk replaces the old file in one step. A reader gets the old file or the new one.
+- If the build or the smoke test fails, `mv` never runs. The live file stays as it was.
+
+Give every change a new version number anyway. A rebuilt release replaces its old file, so you cannot go back to it.
 
 ## A script must stop at the first failure
 

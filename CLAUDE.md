@@ -85,7 +85,7 @@ One file per stage, 8 to 12 questions: `multiple_choice` with options `a` to `d`
 
 - The correct option must not be the longest one.
 - Spread the correct answers across a, b, c and d.
-- The engine shuffles the options. In an explanation write "option b"; never "the first option" or "all of the above".
+- The engine shuffles the options. In an explanation, name what an option says. Never refer to it by letter or position, and never write "all of the above".
 
 ## Building lessons and drawings
 
@@ -144,7 +144,7 @@ Link only to public repos under https://github.com/marks-mentorships/. The dbt, 
 
 ```bash
 uv run pytest -q -rs tests                # solutions pass, scaffolds fail; 5 to 15 minutes
-uv run pytest -q -rs tests -k <item id>   # one exercise
+uv run pytest -q -rs 'tests/test_engine_smoke.py::test_exercise[<item id>]'   # one exercise
 uv run cicd-learn lint                    # curriculum and files agree
 ```
 

@@ -5,4 +5,5 @@ Data repo for a small homestay booking app in Hanoi. Guests book listings. Every
 - `stays/`: Python helpers that clean raw values
 - `tests/`: pytest tests for those helpers
 - `warehouse/`: a dbt project that runs on DuckDB
-- `.github/workflows/`: the checks that GitHub Actions runs
+
+The checks that GitHub Actions runs go in `.github/workflows/`. The course has you write them.

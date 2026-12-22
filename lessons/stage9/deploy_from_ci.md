@@ -82,7 +82,7 @@ uv version --short
 1.3.0
 ```
 
-A merge that does not change the version deploys the same number again. On storage that lasts, that rebuilds the live release, which the last lesson told you to avoid.
+A merge that does not change the version deploys the same number again. On storage that lasts, that replaces the file of the live release. The script of the last lesson does it safely, but you can no longer go back to the file from before.
 
 ## Keep the state of this deploy
 
@@ -145,6 +145,7 @@ This is the **pipeline**: every part you built, in one line from a commit to the
 - The same moves in a cloud warehouse: build in a new schema, test it, then swap the names.
 - An orchestrator, which runs the data loads on a schedule. CI/CD ships the code that it runs.
 - Monitoring: a check on production itself, every day, not only at deploy time.
+- The capstone of this series, where you put the tools together. See [marks-mentorships on GitHub](https://github.com/marks-mentorships).
 
 ## Common mistakes
 
