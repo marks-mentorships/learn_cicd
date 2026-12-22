@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Build only what changed</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Build only what changed</h1>
+<h2>The problem</h2>
+<p>Imagine 300 models. An changes one line in one of them. CI builds all 300, and the pull request waits 40 minutes. <strong>Slim CI</strong> builds only what changed, and reads the rest from production.</p>
+<h2>The manifest</h2>
+<p>Each time dbt reads your project, it writes <code>target/manifest.json</code>. The <strong>manifest</strong> describes every model: its SQL (as a checksum), its links, and the table it becomes. After a production build, save a copy. This saved copy is the <strong>state</strong> of production.</p>
+<pre><code class="language-bash">dbt build --target prod
+mkdir -p ../prod-state
+cp target/manifest.json ../prod-state/
+</code></pre>
+<p>Copy it right away. The next dbt command writes <code>target/manifest.json</code> again.</p>
+<p>The state must come from production, not from the pull request. A manifest of the changed code compared with the changed code shows no difference.</p>
+<h2>Select what changed</h2>
+<ul>
+<li><code>--state ../prod-state</code> names the folder with the old manifest.</li>
+<li><code>--select state:modified</code> takes the models, seeds and tests that differ from it.</li>
+<li>The <code>+</code> in <code>state:modified+</code> also takes everything <strong>after</strong> them.</li>
+</ul>
+<p>A comment added to a model file counts as a change.</p>
+<h2>Defer to production</h2>
+<p>CI&rsquo;s schema starts empty. <code>city_revenue</code> needs <code>fct_bookings</code>, but you did not build it there. <code>--defer</code> tells dbt: when a <code>ref</code> points to a model that is not selected, and it is not in the target schema, use the table named in the state manifest.</p>
+<p><img alt="Production holds the whole chain. The pull request builds only city_revenue in ci, and its ref reads fct_bookings from prod." src="../../images/stage7/slim_ci/defer_to_prod.png" /></p>
+<p>If the target schema already holds an old <code>fct_bookings</code>, dbt reads that one. A fresh CI machine has no such leftover. (<code>--favor-state</code> makes dbt use the production table anyway.)</p>
+<p>In this course <code>ci</code> and <code>prod</code> are two schemas in one DuckDB file, because the CI connection must be able to read the deferred tables. In a cloud warehouse they are two schemas or databases in one account.</p>
+<h2>Worked example</h2>
+<p>Build a lab. It has a changed <code>city_revenue</code> model in <code>change/</code>, with one new column, <code>paid_nights</code>.</p>
+<pre><code class="language-bash">uv run cicd-lab slim_commands
+cd playground/slim_commands/warehouse
+</code></pre>
+<p>If your shell says <code>dbt: command not found</code>, run <code>source ~/learn_cicd/.venv/bin/activate</code>. Build production, save the state, then make the change:</p>
+<pre><code class="language-bash">dbt build --target prod --quiet
+mkdir -p ../prod-state
+cp target/manifest.json ../prod-state/
+cp ../change/city_revenue.sql models/marts/city_revenue.sql
+</code></pre>
+<p><code>dbt ls</code> lists nodes without building them. It takes the same options as <code>dbt build</code>:</p>
+<pre><code class="language-bash">dbt ls --quiet --select state:modified+ --state ../prod-state
+</code></pre>
+<pre><code>stays.marts.city_revenue
+stays.marts.not_null_city_revenue_city
+stays.marts.unique_city_revenue_city
+</code></pre>
+<p>One model and its two tests. The whole project has 21 nodes. Now build that list in <code>ci</code>, by giving <code>dbt build</code> the target, the selection, the state and <code>--defer</code>. The result:</p>
+<pre><code>1 of 3 START sql table model ci.city_revenue ................................... [RUN]
+1 of 3 OK created sql table model ci.city_revenue .............................. [OK 4 in 0.08s]
+2 of 3 START test not_null_city_revenue_city ................................... [RUN]
+3 of 3 START test unique_city_revenue_city ..................................... [RUN]
+3 of 3 PASS unique_city_revenue_city ........................................... [PASS in 0.02s]
+2 of 3 PASS not_null_city_revenue_city ......................................... [PASS in 0.03s]
+
+Done. PASS=3 WARN=0 ERROR=0 SKIP=0 NO-OP=0 REUSED=0 TOTAL=3
+</code></pre>
+<p>The compiled SQL of <code>ci.city_revenue</code> reads <code>from "stays"."prod"."fct_bookings"</code>. Here <code>stays</code> is the name of the database file, <code>stays.duckdb</code>.</p>
+<h2>In a workflow</h2>
+<p>A pull request job starts on a fresh machine. It has no production state. The deploy workflow (Stage 9) saves it as an <strong>artifact</strong> named <code>prod-state</code>, with <code>manifest.json</code> and <code>stays.duckdb</code>. The job downloads it with the GitHub CLI:</p>
+<pre><code class="language-bash">run_id=$(gh run list --workflow deploy.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+gh run download &quot;$run_id&quot; --name prod-state --dir prod-state
+</code></pre>
+<ul>
+<li><code>gh run list</code> finds the id of the last successful deploy on <code>main</code>.</li>
+<li><code>gh run download</code> fetches the artifact of that run into <code>prod-state/</code>.</li>
+<li><code>gh</code> needs the token in <code>GH_TOKEN</code>.</li>
+</ul>
+<p>The token may only do what <code>permissions:</code> allows. <code>gh</code> reads runs and artifacts, which needs <code>actions: read</code>. Checkout needs <code>contents: read</code>. Once you name one permission, every other one is <code>none</code>. (Checked in GitHub&rsquo;s documentation on 2026-12-22.)</p>
+<p>The manifest says where the production tables are. The tables themselves are in <code>stays.duckdb</code>, so the job also copies that file into <code>warehouse/</code>, under the same name.</p>
+<h2>What slim CI misses</h2>
+<p>It compares your <strong>project files</strong>. It does not look at data that arrives in the warehouse. New bad rows from the app change no file, so nothing is selected. (An edit to a small seed CSV is a file change, and dbt does see it.) Run the full <code>dbt build</code> on a schedule too.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Copying the manifest too late.</strong> The next dbt command overwrites it.</li>
+<li><strong>Wrong state folder.</strong> dbt runs in <code>warehouse/</code>, so the folder is <code>../prod-state</code>. A folder without a manifest gives <code>Got a state selector method, but no comparison manifest</code>.</li>
+<li><strong>Forgetting <code>--defer</code>.</strong> The <code>ref</code> points into the empty <code>ci</code> schema, and dbt says <code>Table with name fct_bookings does not exist!</code>.</li>
+<li><strong>Running the script twice in one lab.</strong> The second production build already has the change, so dbt prints <code>Nothing to do</code>. Run <code>uv run cicd-lab slim_commands</code> again first.</li>
+<li><strong>No first deploy yet.</strong> Without a successful deploy there is no production state to download.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>

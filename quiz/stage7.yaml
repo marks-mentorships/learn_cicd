@@ -1,0 +1,113 @@
+topic: stage7
+questions:
+  - id: stage7_01
+    difficulty: medium
+    type: multiple_choice
+    prompt: "In `dbt build`, a test on `stg_listings` fails. What happens to `fct_bookings`, which refs it?"
+    options:
+      a: "dbt skips it, along with what depends on it"
+      b: "dbt builds it, then reports the test failure"
+      c: "dbt builds it without the rows that failed"
+      d: "dbt drops it and also removes the seed data"
+    answer: a
+    explanation: |
+      `dbt build` follows the order set by `ref`. A failed test skips everything downstream, so bad rows do not spread.
+    related_item: dbt_build_in_ci
+
+  - id: stage7_02
+    difficulty: easy
+    type: multiple_choice
+    prompt: "What is the difference between a unit test and a data test?"
+    options:
+      a: "A unit test runs in prod, a data test only runs in CI"
+      b: "A unit test checks code, a data test checks rows"
+      c: "A unit test checks rows, a data test checks the code"
+      d: "A unit test is written in YAML, a data test never is"
+    answer: b
+    explanation: |
+      A unit test gives code a made-up input and compares the output. A data test looks for bad rows in the data you built.
+    related_item: data_tests
+
+  - id: stage7_03
+    difficulty: easy
+    type: multiple_choice
+    prompt: "Why does CI have its own target and schema?"
+    options:
+      a: "So dbt can skip the tests and finish sooner"
+      b: "So the seeds are loaded only once a week"
+      c: "To keep pull requests off dev and prod"
+      d: "So GitHub can store the tables after the job"
+    answer: c
+    explanation: |
+      Code in a pull request is not reviewed yet. It must build somewhere that nobody reads from.
+    related_item: ci_target
+
+  - id: stage7_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "`profiles.yml` has `schema: \"{{ env_var('DBT_SCHEMA', 'ci') }}\"`. `DBT_SCHEMA` is not set. Which schema does the `ci` target use?"
+    options:
+      a: "`DBT_SCHEMA`"
+      b: "`dev`"
+      c: "None, dbt stops"
+      d: "`ci`"
+    answer: d
+    explanation: |
+      The second argument of `env_var` is the default. Without a default, a missing variable is an error.
+    related_item: ci_target
+
+  - id: stage7_05
+    difficulty: medium
+    type: multiple_choice
+    prompt: "What does `--state` compare your current project with?"
+    options:
+      a: "An older `manifest.json` in the folder you name"
+      b: "The last commit on the `main` branch in Git"
+      c: "The rows in each table of the prod schema"
+      d: "The log file of the last `dbt build` on your laptop"
+    answer: a
+    explanation: |
+      The manifest describes every model of a run. `--state` points to a folder that holds a saved one. dbt does not look at Git or at the rows.
+    related_item: slim_commands
+
+  - id: stage7_06
+    difficulty: easy
+    type: multiple_choice
+    prompt: "What does the `+` in `state:modified+` add?"
+    options:
+      a: "Everything upstream of the changed models"
+      b: "All that comes after the changed models"
+      c: "Every test in the project, changed or not"
+      d: "Every model that was added since last week"
+    answer: b
+    explanation: |
+      A change can break what reads from the model. A `+` after the selector takes those too.
+    related_item: slim_ci
+
+  - id: stage7_07
+    difficulty: medium
+    type: multiple_choice
+    prompt: "You build with `--defer`. A selected model refs a model that is not selected and not in the ci schema. What does dbt read?"
+    options:
+      a: "An empty table that dbt creates in ci"
+      b: "The dev table from your own computer"
+      c: "The table named in the state manifest"
+      d: "Nothing, so dbt skips the selected model"
+    answer: c
+    explanation: |
+      `--defer` points the `ref` at the table in the state manifest, here the one in prod.
+    related_item: slim_commands
+
+  - id: stage7_08
+    difficulty: hard
+    type: multiple_choice
+    prompt: "Why must the saved manifest come from production and not from the pull request?"
+    options:
+      a: "A pull request run is not able to write a manifest"
+      b: "A manifest from a pull request expires after one hour"
+      c: "GitHub blocks artifacts that come from pull requests"
+      d: "Comparing the new code with itself finds no change"
+    answer: d
+    explanation: |
+      The point is to find what differs from what runs today. The production manifest also says where the production tables are, which `--defer` needs.
+    related_item: slim_job
