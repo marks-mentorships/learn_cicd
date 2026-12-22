@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>A real run on your own computer</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>A real run on your own computer</h1>
+<p>To try a workflow on GitHub you commit, push and wait. When it fails, you do it again, and the history fills with <code>fix ci</code> commits.</p>
+<p><strong>act</strong> is a tool that runs your workflow on your own computer. Each job runs in a Docker <strong>container</strong>. There is no push and no waiting for GitHub.</p>
+<p><img alt="act on your laptop reads demo.yml and starts one container for each job, lint and test, while the cable to GitHub is unplugged." src="../../images/stage6/run_with_act/laptop_run.png" /></p>
+<p>You need Docker and act for this lesson and the next 3 exercises. No Docker? Press <code>s</code> on each exercise to skip it.</p>
+<h2>Install act</h2>
+<p>The course is tested with act <strong>0.2.99</strong>.</p>
+<p><strong>Mac:</strong></p>
+<pre><code class="language-bash">brew install act
+</code></pre>
+<p>Homebrew installs its newest version, which may be later than 0.2.99.</p>
+<p><strong>WSL:</strong> turn on WSL integration in Docker Desktop. Then download the release file and put <code>act</code> in <code>/usr/local/bin</code>. On an ARM PC, use the file that ends in <code>arm64</code>.</p>
+<pre><code class="language-bash">mkdir -p /tmp/act &amp;&amp; cd /tmp/act
+curl -LO https://github.com/nektos/act/releases/download/v0.2.99/act_Linux_x86_64.tar.gz
+tar xzf act_Linux_x86_64.tar.gz
+sudo mv act /usr/local/bin/
+</code></pre>
+<p>Check it:</p>
+<pre><code class="language-bash">act --version
+</code></pre>
+<pre><code>act version 0.2.99
+</code></pre>
+<h2>Build the runner image once</h2>
+<p>An <strong>image</strong> is what a container starts from. The course builds its own, from <code>docker/runner</code>:</p>
+<pre><code class="language-bash">cd ~/learn_cicd
+docker build -t cicd-runner:1 docker/runner
+</code></pre>
+<ul>
+<li><code>-t cicd-runner:1</code> gives the image its name.</li>
+<li>The image has Python 3.12, git, uv and the practice repo&rsquo;s packages already downloaded. So a job can run <code>uv sync --locked</code> without a network.</li>
+<li>It takes about 1 GB of disk space. Building it needs the internet.</li>
+</ul>
+<h2>The .actrc file</h2>
+<p>The practice repo has a file named <code>.actrc</code>. act reads it as extra command line options:</p>
+<pre><code>-P ubuntu-latest=cicd-runner:1
+--pull=false
+--network none
+--local-repository astral-sh/setup-uv@v10.4.2=.act/setup-uv
+--rm
+</code></pre>
+<ul>
+<li><code>-P</code> says which image stands in for <code>ubuntu-latest</code>.</li>
+<li><code>--pull=false</code>: use the image on your computer. Do not download it.</li>
+<li><code>--network none</code>: the containers have no network. This line is the course&rsquo;s choice. act alone does not do it.</li>
+<li><code>--local-repository</code>: use a small local stand-in for <code>setup-uv</code>. The image already has uv.</li>
+<li><code>--rm</code>: remove the container after a failed job too.</li>
+</ul>
+<p>A file inside a repo could ask act for risky things. So act ignores <code>--network</code> and <code>--local-repository</code> in a project&rsquo;s <code>.actrc</code>, unless you add <code>--trust-project-actrc</code>. It tells you:</p>
+<pre><code>level=warning msg=&quot;Ignoring \&quot;--network none\&quot; from .../.actrc: this flag is not allowed in a project .actrc. Set it in your user config or on the command line, or pass --trust-project-actrc.&quot;
+</code></pre>
+<p>Add <code>--trust-project-actrc</code> only for a repo you trust, after you have read its <code>.actrc</code>.</p>
+<h2>List and run</h2>
+<p>Always run act at the top of the repo.</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>act -l</code></td>
+<td>lists the jobs, and runs nothing</td>
+</tr>
+<tr>
+<td><code>act push</code></td>
+<td>runs the workflows that listen to <code>push</code></td>
+</tr>
+<tr>
+<td><code>act pull_request</code></td>
+<td>runs the workflows that listen to <code>pull_request</code></td>
+</tr>
+<tr>
+<td><code>-W &lt;file&gt;</code></td>
+<td>uses only this workflow file</td>
+</tr>
+<tr>
+<td><code>-j &lt;job id&gt;</code></td>
+<td>runs only this job (and the jobs it <code>needs</code>)</td>
+</tr>
+<tr>
+<td><code>-s NAME</code></td>
+<td>passes a secret</td>
+</tr>
+</tbody>
+</table>
+<h2>Worked example: a failing test</h2>
+<p>Build a practice repo with a bug in its Python code:</p>
+<pre><code class="language-bash">cd ~/learn_cicd
+uv run cicd-lab act_first_run --variant bad_test
+cd playground/act_first_run
+</code></pre>
+<p>The lab already has a <code>ci.yml</code>. That one belongs to the next exercise. For this example, create a second file, <code>.github/workflows/demo.yml</code>, with two jobs:</p>
+<pre><code class="language-yaml">name: Demo
+on: push
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked
+      - run: uv run ruff check .
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked
+      - run: uv run pytest -q
+</code></pre>
+<p>List the jobs:</p>
+<pre><code class="language-bash">act -l --trust-project-actrc -W .github/workflows/demo.yml
+</code></pre>
+<pre><code>Stage  Job ID  Job name  Workflow name  Workflow file  Events
+0      lint    lint      Demo           demo.yml       push  
+0      test    test      Demo           demo.yml       push  
+</code></pre>
+<p>Now run them:</p>
+<pre><code class="language-bash">act push --trust-project-actrc -W .github/workflows/demo.yml
+echo $?
+</code></pre>
+<p>The output is long. These are some of its lines:</p>
+<pre><code>[Demo/lint] ⭐ Run Main uv run ruff check .
+[Demo/test] ⭐ Run Main uv run pytest -q
+[Demo/lint]   | All checks passed!
+[Demo/lint]   ✅  Success - Main uv run ruff check . [214.26125ms]
+[Demo/test]   | FAILED tests/test_clean.py::test_parse_price_reads_decimal_comma - ValueError: could not convert string to float: '12,5'
+[Demo/test]   | 1 failed, 1 passed in 0.03s
+[Demo/test]   ❌  Failure - Main uv run pytest -q [992.625958ms]
+[Demo/lint] 🏁  Job succeeded
+[Demo/test] 🏁  Job failed
+Error: Job 'test' failed
+1
+</code></pre>
+<p>How to read it:</p>
+<ul>
+<li><code>[Demo/test]</code> is the workflow name and the job. Jobs run at the same time, so their lines are mixed.</li>
+<li><code>⭐ Run</code> starts a step. <code>|</code> marks what the step printed.</li>
+<li><code>✅  Success</code> and <code>❌  Failure</code> end a step.</li>
+<li><code>🏁</code> ends a job.</li>
+<li><code>echo $?</code> prints the <strong>exit code</strong> of the last command. <code>0</code> is success. Here it is <code>1</code>.</li>
+</ul>
+<p>Start at the first <code>❌</code> and read the lines above it. The test reads the price <code>12,5</code>, and the code cannot. You may also see a warning about Apple M-series chips. The course image is built for your own computer, so you can ignore it.</p>
+<h2>Fix and run again</h2>
+<p>Open <code>stays/clean.py</code> in the lab folder. In <code>parse_price</code>, change one line to:</p>
+<pre><code class="language-python">    price = float(raw.strip().replace(&quot;,&quot;, &quot;.&quot;))
+</code></pre>
+<p>Do not commit. Run the same <code>act push</code> command again:</p>
+<pre><code>[Demo/test]   | 2 passed in 0.01s
+[Demo/test]   ✅  Success - Main uv run pytest -q [791.559917ms]
+[Demo/test] 🏁  Job succeeded
+</code></pre>
+<p>The exit code is now <code>0</code>. act copies the folder you are in, uncommitted changes included. It leaves out what <code>.gitignore</code> lists.</p>
+<h2>The event and a secret</h2>
+<p>The first word after <code>act</code> is the <strong>event</strong>. A step with <code>if: github.event_name == 'push'</code> runs for <code>push</code> only.</p>
+<p>A <strong>secret</strong> is a value such as a password or a token. Create <code>.github/workflows/token.yml</code>:</p>
+<pre><code class="language-yaml">name: Token
+on: [push, pull_request]
+
+jobs:
+  hello:
+    runs-on: ubuntu-latest
+    steps:
+      - if: github.event_name == 'push'
+        env:
+          WEATHER_KEY: ${{ secrets.WEATHER_KEY }}
+        run: |
+          echo &quot;the key is $WEATHER_KEY&quot;
+          echo &quot;it has ${#WEATHER_KEY} characters&quot;
+</code></pre>
+<pre><code class="language-bash">export WEATHER_KEY=abc-123
+act push --trust-project-actrc -W .github/workflows/token.yml -j hello -s WEATHER_KEY
+</code></pre>
+<pre><code>[Token/hello]   | the key is ***
+[Token/hello]   | it has 7 characters
+[Token/hello] 🏁  Job succeeded
+</code></pre>
+<ul>
+<li><code>-s WEATHER_KEY</code> gives the name only. act reads the value from the environment variable with that name. If there is none, act asks you to type it.</li>
+<li>act hides the value in its output as <code>***</code>.</li>
+<li><code>-s WEATHER_KEY=abc-123</code> also works. Avoid it: your shell history keeps the value. The <code>export</code> line above is in your history too, so use it only for a practice value like this one.</li>
+</ul>
+<p>Run the same command with <code>pull_request</code> in place of <code>push</code>. The step is skipped, nothing is printed, and the job still succeeds.</p>
+<h2>Pass a value between jobs</h2>
+<p>Each job runs in its own container. A file that one job writes is <strong>not</strong> there in the next job. For a small value, such as a number or a version, use an <strong>output</strong>. Create <code>.github/workflows/release.yml</code>:</p>
+<pre><code class="language-yaml">name: Release
+on: push
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.pick.outputs.tag }}
+    steps:
+      - id: pick
+        run: echo &quot;tag=v1.2.0&quot; &gt;&gt; &quot;$GITHUB_OUTPUT&quot;
+
+  announce:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          TAG: ${{ needs.version.outputs.tag }}
+        run: echo &quot;releasing $TAG&quot;
+</code></pre>
+<p>The value moves in this order:</p>
+<ol>
+<li>The step writes <code>tag=v1.2.0</code> to the file <code>$GITHUB_OUTPUT</code>. The step has an <code>id</code>.</li>
+<li>The job <code>version</code> publishes it under <code>outputs</code>.</li>
+<li>The job <code>announce</code> waits with <code>needs</code> and reads <code>needs.version.outputs.tag</code>.</li>
+</ol>
+<pre><code class="language-bash">act push --trust-project-actrc -W .github/workflows/release.yml
+</code></pre>
+<pre><code>[Release/version]   ⚙  ::set-output:: tag=v1.2.0
+[Release/version] 🏁  Job succeeded
+[Release/announce]   | releasing v1.2.0
+[Release/announce] 🏁  Job succeeded
+</code></pre>
+<h2>What act does not tell you</h2>
+<p>act is a copy of GitHub Actions, not the real thing.</p>
+<ul>
+<li>It does not check branch rules. It never asks GitHub whether a pull request may merge.</li>
+<li>It does not hold a job for an environment&rsquo;s approval.</li>
+<li><code>ubuntu-latest</code> here is the course&rsquo;s small image. GitHub&rsquo;s runner image has many more tools.</li>
+</ul>
+<p>A green run in act is a good sign. The run on GitHub is the one that counts.</p>
+<h2>How to work on the exercises</h2>
+<ol>
+<li>Edit the file in <code>exercises/stage6/</code>.</li>
+<li>From the course folder, run <code>uv run cicd-lab &lt;id&gt;</code>. It deletes and rebuilds <code>playground/&lt;id&gt;/</code> with your file in it.</li>
+<li><code>cd</code> into that folder and run act.</li>
+<li><code>cd ../..</code> to get back. Press <code>v</code> in <code>cicd-learn</code> to check.</li>
+</ol>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Docker is not running.</strong> act cannot start a container. Start Docker Desktop.</li>
+<li><strong>The image is not built.</strong> Run the <code>docker build</code> command above.</li>
+<li><strong>You forgot <code>--trust-project-actrc</code>.</strong> act then ignores two lines of <code>.actrc</code>: the containers get a network, and act tries to download the real <code>setup-uv</code>.</li>
+<li><strong>You edited the file in <code>playground/</code>.</strong> The next <code>cicd-lab</code> deletes it. Edit in <code>exercises/</code>.</li>
+<li><strong>You ran two act commands at once.</strong> Containers are named after the workflow and the job, so the runs can get in each other&rsquo;s way. Run one at a time.</li>
+<li><strong>You expect a file from another job.</strong> Use an output or an artifact.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>

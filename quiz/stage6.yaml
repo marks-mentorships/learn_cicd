@@ -1,0 +1,113 @@
+topic: stage6
+questions:
+  - id: stage6_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "You run `act push` in a repo. Where do the jobs run?"
+    options:
+      a: "In Docker containers on your own computer"
+      b: "On GitHub's runners, without a commit or a push"
+      c: "Straight in your terminal, with no container"
+      d: "On a server that the act project runs for you"
+    answer: a
+    explanation: |
+      act reads the workflow file and starts a Docker container for each job on your computer. Nothing is pushed to GitHub.
+    related_item: run_with_act
+
+  - id: stage6_02
+    difficulty: easy
+    type: multiple_choice
+    prompt: "What does `act -l` do?"
+    options:
+      a: "It runs only the last job of each workflow file again"
+      b: "It lists the jobs and events, and runs nothing"
+      c: "It prints the log of the previous run from the start"
+      d: "It logs you in to GitHub"
+    answer: b
+    explanation: |
+      `-l` means list. The table shows the job ids, workflow files and events. No container starts.
+    related_item: run_with_act
+
+  - id: stage6_03
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Why does the course build its own image, `cicd-runner:1`, to stand in for `ubuntu-latest`?"
+    options:
+      a: "act cannot start any image that you did not build yourself"
+      b: "GitHub will use this image for your runs after you push"
+      c: "It has uv and the packages, so jobs work with no network"
+      d: "Docker allows one image per repo"
+    answer: c
+    explanation: |
+      The image has Python, git, uv and the practice repo's packages already downloaded. The repo's `.actrc` turns the network off and points `ubuntu-latest` at this image. GitHub does not use it.
+    related_item: run_with_act
+
+  - id: stage6_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "The variable `API_TOKEN` is set in your shell. How do you pass it to act as a secret without writing the value in the command?"
+    options:
+      a: "Add `API_TOKEN: abc123` to the workflow file"
+      b: "Run `act push -s API_TOKEN=abc123`"
+      c: "Nothing: every shell variable is already a secret"
+      d: "Run `act push -s API_TOKEN`"
+    answer: d
+    explanation: |
+      With `-s NAME` act reads the value from the environment variable of that name. `-s NAME=value` puts the value in your shell history, and a value in the workflow file gets committed.
+    related_item: act_event_secret
+
+  - id: stage6_05
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A workflow listens to `push` and `pull_request`. One step has `if: github.event_name == 'push'`. You run `act pull_request`. What happens to that step?"
+    options:
+      a: "It is skipped"
+      b: "It runs, because act ignores every `if:` line"
+      c: "It fails, and so the whole job fails with it"
+      d: "It runs twice, once for each of the two events"
+    answer: a
+    explanation: |
+      The first word after `act` is the event. The condition is false for `pull_request`, so the step does not run and the job can still succeed.
+    related_item: act_event_secret
+
+  - id: stage6_06
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Your workflow is green in act. What has act **not** checked?"
+    options:
+      a: "Whether the commands in your steps end with exit code 0"
+      b: "Whether the branch rules on GitHub let you merge"
+      c: "Whether your tests pass"
+      d: "Whether a job in `needs` ran first"
+    answer: b
+    explanation: |
+      act runs steps and jobs on your computer. Branch rules and environment approvals live on GitHub, and GitHub's runner image is different from the course image.
+    related_item: run_with_act
+
+  - id: stage6_07
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Job `count` writes `rows.txt`. Job `publish` has `needs: count` and runs `cat rows.txt`. What happens?"
+    options:
+      a: "It prints the number, because `needs` copies the files over"
+      b: "It prints the number, because all jobs share one folder"
+      c: "It fails: the file is only in the first job's container"
+      d: "It waits until the file shows up"
+    answer: c
+    explanation: |
+      Each job starts in its own container. `needs` sets the order and gives access to outputs. It does not copy files.
+    related_item: act_outputs
+
+  - id: stage6_08
+    difficulty: hard
+    type: multiple_choice
+    prompt: "A step writes `rows=400` to `$GITHUB_OUTPUT`. What else is needed before another job can read the number?"
+    options:
+      a: "Nothing: every job can read every step's outputs"
+      b: "Only an `export rows` line at the end of the same step"
+      c: "A commit that adds the output file to the repo"
+      d: "A step `id`, job `outputs`, and `needs`"
+    answer: d
+    explanation: |
+      The step needs an `id`, its job lists the value under `outputs`, and the other job names that job in `needs` and reads `needs.<job>.outputs.<name>`.
+    related_item: act_outputs

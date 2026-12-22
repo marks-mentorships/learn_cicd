@@ -4,7 +4,7 @@ Run one job at a time with `-j test` and `-j warehouse`. What files does the fir
 
 ## Hint 2
 
-The job `test` never copies the repo onto the runner. The job `warehouse` runs dbt at the top of the repo, but `dbt_project.yml` is in a folder.
+The job `test` never copies the repo onto the runner. The job `warehouse` runs dbt at the top of the repo, but `dbt_project.yml` and `profiles.yml` are in a folder, so dbt cannot find them.
 
 ## Hint 3
 
