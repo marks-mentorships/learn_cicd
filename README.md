@@ -49,7 +49,7 @@ cicd-learn doctor
 cicd-learn
 ```
 
-`doctor` checks that your computer has what the course needs.
+`doctor` checks that your computer has what the course needs. It does not look for Docker and act, which only Stage 6 needs.
 
 When you come back later:
 
@@ -88,7 +88,7 @@ Keep two terminal tabs open. The course runs in the first. You work in the secon
 1. Press `l` to read the lesson in your browser.
 2. Open the exercise file in your editor. The task is at the top of the file.
 3. Press `v` to check your work. Press `h` for a hint.
-4. When it passes, press `n`.
+4. When it passes, press `n`. Only then does `cicd-learn list` show it as done.
 
 Each exercise is one file. To see it at work inside the practice repo, build that repo and look around:
 
@@ -107,6 +107,8 @@ cd playground/first_workflow
 | `n` | Next item (an exercise must pass first) |
 | `s` | Skip this exercise |
 | `p` | Previous item |
+| `x` | Put this exercise file back as it was. Your changes to it are lost |
+| `r` | Forget all progress and go back to the first item |
 | `c` | Open the whole curriculum in your browser |
 | `q` | Quit |
 

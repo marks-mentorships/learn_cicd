@@ -68,7 +68,7 @@ questions:
     answer: a
     explanation: |
       The typo is in the data, not in the code style. The `accepted_values` test in the dbt project lists the cities that are allowed.
-    related_item: exit_codes
+    related_item: welcome
 
   - id: stage0_06
     difficulty: medium

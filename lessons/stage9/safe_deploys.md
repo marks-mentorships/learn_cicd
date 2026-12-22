@@ -168,6 +168,22 @@ set -euo pipefail
 - `-u` stops it when a variable is not set, such as a missing `VERSION`.
 - `-o pipefail` makes a pipe fail when any command in it fails.
 
+Write one command per line. `-e` does not stop at a command that fails before `&&`. Here `false` stands for a smoke test that fails:
+
+```bash
+bash -c 'set -e
+false && echo "switch"
+echo "deployed"'
+echo $?
+```
+
+```
+deployed
+0
+```
+
+The switch did not happen, but the script says `deployed` and ends with 0, so CI turns green.
+
 ## For the exercise
 
 The script calls `dbt` and `python` from the course's environment. Run `source .venv/bin/activate` in the course folder before you try it.

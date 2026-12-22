@@ -126,6 +126,16 @@ mv &quot;$new/stays.duckdb&quot; &quot;$release/stays.duckdb&quot;
 <li><code>-u</code> stops it when a variable is not set, such as a missing <code>VERSION</code>.</li>
 <li><code>-o pipefail</code> makes a pipe fail when any command in it fails.</li>
 </ul>
+<p>Write one command per line. <code>-e</code> does not stop at a command that fails before <code>&amp;&amp;</code>. Here <code>false</code> stands for a smoke test that fails:</p>
+<pre><code class="language-bash">bash -c 'set -e
+false &amp;&amp; echo &quot;switch&quot;
+echo &quot;deployed&quot;'
+echo $?
+</code></pre>
+<pre><code>deployed
+0
+</code></pre>
+<p>The switch did not happen, but the script says <code>deployed</code> and ends with 0, so CI turns green.</p>
 <h2>For the exercise</h2>
 <p>The script calls <code>dbt</code> and <code>python</code> from the course&rsquo;s environment. Run <code>source .venv/bin/activate</code> in the course folder before you try it.</p>
 <h2>Common mistakes</h2>
