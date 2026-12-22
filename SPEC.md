@@ -167,7 +167,7 @@ In the stage chapters below, `file:` in front of a block gives the path of the f
 
 **Sections.**
 
-1. A story: An renames a column on Friday, the revenue table is wrong on Monday
+1. A story: An renames a column on Friday, the Monday build fails and the revenue table is stale
 2. CI: the same checks, on every change, on a clean machine
 3. CD: the step that puts a checked change in front of users
 4. Four kinds of check in a data repo: style, unit tests, data tests, the workflow files themselves
@@ -186,7 +186,7 @@ In the stage chapters below, `file:` in front of a block gives the path of the f
 **Sections.**
 
 1. The company: a small homestay booking app in Hanoi
-2. The tree: `stays/`, `tests/`, `scripts/`, `warehouse/`, `.github/workflows/`
+2. The tree: `stays/`, `tests/`, `scripts/`, `warehouse/`. There is no `.github/workflows/` yet
 3. How an exercise works: edit one file in `exercises/`, build the repo with `cicd-lab`, look, press `v`
 4. Exit codes: `echo $?` right after a command
 5. Tools in this course and their versions
@@ -376,7 +376,7 @@ Write one or two questions per topic (8 to 12 in all).
 **Sections.**
 
 1. Linter versus formatter
-2. Read one ruff message: file, line, rule code, reason
+2. Read one ruff message: file, line, rule code, reason (one line with `--output-format concise`)
 3. `ruff check --fix` and what it will not fix by itself
 4. `ruff format` writes, `ruff format --check` only reports
 5. The `[tool.ruff]` tables in `pyproject.toml`: line-length, target-version, lint.select, lint.per-file-ignores
@@ -3027,7 +3027,7 @@ jobs:
 - tests pass in act: `act push` for job `test` ends in success, log matches `2 passed`
 - warehouse builds in act: `act push` for job `warehouse` ends in success, log matches `Completed successfully`
 
-**The untouched scaffold fails because:** `uv sync` finds no project in test, and dbt finds no `dbt_project.yml` in warehouse.
+**The untouched scaffold fails because:** `uv sync` finds no project in test, and in `warehouse`, dbt stops because the path `/root/.dbt` does not exist.
 
 **Hints.**
 
@@ -3040,7 +3040,7 @@ Run one job at a time with `-j test` and `-j warehouse`. What files does the fir
 
 ## Hint 2
 
-The job `test` never copies the repo onto the runner. The job `warehouse` runs dbt at the top of the repo, but `dbt_project.yml` is in a folder.
+The job `test` never copies the repo onto the runner. The job `warehouse` runs dbt at the top of the repo, but `dbt_project.yml` and `profiles.yml` are in a folder, so dbt cannot find them.
 
 ## Hint 3
 
@@ -3098,6 +3098,7 @@ act push --trust-project-actrc -W .github/workflows/api.yml -j api -s BOOKING_AP
 **Passes when all of these hold.**
 
 - only the name of the secret: the file (comments removed) does not match `act .*BOOKING_API_TOKEN=`
+- only api.yml: the file (comments removed) matches `(-W|--workflows)[ =]\S*api\.yml`
 - act runs the job: `bash run_act.sh` exits 0, output matches `token found, 18 characters` (needs Docker and act)
 - only that job runs: `bash run_act.sh` exits 0, output matches `\A(?!(?s:.*)slow job ran)` (needs Docker and act)
 
@@ -3589,7 +3590,7 @@ The path of the artifact starts at the top of the repo, not in the working direc
 4. `--defer`: a `ref` to a model you did not build points to the production table
 5. `dbt ls` with the same options shows the list without building
 6. In this course ci and prod are two schemas in one DuckDB file, because deferred tables must be readable from the CI connection. In a cloud warehouse they are two schemas or databases in one account
-7. What it misses: changed data. Run the full build on a schedule
+7. What it misses: new data in the warehouse (an edited seed CSV is detected). Run the full build on a schedule
 
 **Diagram.** The model graph with city_revenue circled (changed). Only city_revenue is built in ci, and one dashed arrow from ci.city_revenue back to prod.fct_bookings, labelled `--defer`.
 
@@ -3838,7 +3839,7 @@ Write one or two questions per topic (8 to 12 in all).
 4. Strict checks: the branch must include the latest main
 5. Skipped is not the same as missing: a job skipped by `if:` reports success, a workflow skipped by a path filter never reports
 6. One gate job: `ci-ok` needs all the others, runs `if: always()`, and fails unless each one succeeded. Require only that name
-7. Where to set it: Settings → Rules → Rulesets. GitHub can import a ruleset from a JSON file. You will write the same keys in YAML
+7. Where to set it: Settings → Rulesets. GitHub can import a ruleset from a JSON file. You will write the same keys in YAML
 
 **Diagram.** main as a castle with four locks on the gate, one per rule. A pull request holds the keys: one approval, and the green check `ci-ok`.
 
@@ -4317,11 +4318,11 @@ echo "deployed $VERSION"
 **Passes when all of these hold.**
 
 - first deploy: `DEPLOY_DIR="$PWD/site" VERSION=1.3.0 bash scripts/deploy.sh && test "$(basename "$(readlink site/current)")" = 1.3.0 && python scripts/smoke_test.py site/current/stays.duckdb` exits 0, output matches `4 cities`
-- same version again: `DEPLOY_DIR="$PWD/site" VERSION=1.3.0 bash scripts/deploy.sh && test "$(basename "$(readlink site/current)")" = 1.3.0 && test ! -e site/current/1.3.0` exits 0
+- same version again: `echo stale > site/current/stays.duckdb && DEPLOY_DIR="$PWD/site" VERSION=1.3.0 bash scripts/deploy.sh && test "$(basename "$(readlink site/current)")" = 1.3.0 && test ! -e site/current/1.3.0 && python scripts/smoke_test.py site/current/stays.duckdb` exits 0, output matches `4 cities`
 - new version: `DEPLOY_DIR="$PWD/site" VERSION=1.4.0 bash scripts/deploy.sh && test "$(basename "$(readlink site/current)")" = 1.4.0` exits 0
 - a warehouse without revenue does not go live: `sed "s/,paid,/,pending,/" warehouse/seeds/raw_bookings.csv > b.csv && mv b.csv warehouse/seeds/raw_bookings.csv && ! DEPLOY_DIR="$PWD/site" VERSION=1.5.0 bash scripts/deploy.sh && test "$(basename "$(readlink site/current)")" = 1.4.0` exits 0, output matches `smoke test failed`
-- failed build does not go live: `git checkout -q warehouse/seeds && echo "select broken from nowhere" > warehouse/models/marts/city_revenue.sql && ! DEPLOY_DIR="$PWD/site" VERSION=1.6.0 bash scripts/deploy.sh && test "$(basename "$(readlink site/current)")" = 1.4.0` exits 0
 - a failed redeploy keeps the live file: with the revenue gone, `! DEPLOY_DIR="$PWD/site" VERSION=1.4.0 bash scripts/deploy.sh && python scripts/smoke_test.py site/current/stays.duckdb` exits 0, output matches `4 cities`
+- failed build does not go live: `git checkout -q warehouse/seeds && echo "select broken from nowhere" > warehouse/models/marts/city_revenue.sql && ! DEPLOY_DIR="$PWD/site" VERSION=1.6.0 bash scripts/deploy.sh && test "$(basename "$(readlink site/current)")" = 1.4.0` exits 0
 
 **The untouched scaffold fails because:** The link moves before the build, there is no smoke test, and a failed build does not stop the script.
 

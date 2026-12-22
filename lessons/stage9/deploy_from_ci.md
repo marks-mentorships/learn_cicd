@@ -142,7 +142,7 @@ This is the **pipeline**: every part you built, in one line from a commit to the
 
 ## What to learn next
 
-- The same moves in a cloud warehouse: build in a new schema, test it, then swap the names.
+- The same moves in a cloud warehouse: build in a new schema, test it, then swap the names. The [Snowflake course](https://github.com/marks-mentorships/learn_snowflake) is a place to start with one.
 - An orchestrator, which runs the data loads on a schedule. CI/CD ships the code that it runs.
 - Monitoring: a check on production itself, every day, not only at deploy time.
 - The capstone of this series, where you put the tools together. See [marks-mentorships on GitHub](https://github.com/marks-mentorships).
