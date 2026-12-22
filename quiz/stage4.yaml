@@ -17,7 +17,7 @@ questions:
   - id: stage4_02
     difficulty: easy
     type: multiple_choice
-    prompt: "A job's first step is `uv sync --locked`. Why does it fail on GitHub?"
+    prompt: "A job installs uv with setup-uv and then runs `uv sync --locked`. It has no checkout step. Why does it fail?"
     options:
       a: "The runner has no copy of the repo"
       b: "`uv sync` only works on Mac and on Windows"
@@ -25,7 +25,7 @@ questions:
       d: "The job needs a second job to start first"
     answer: a
     explanation: |
-      Each job starts on a new machine without your files. `actions/checkout` must copy the repo first, and uv must be installed too.
+      Each job starts on a new machine without your files, so there is no `pyproject.toml`. `actions/checkout` must copy the repo first.
     related_item: first_workflow
 
   - id: stage4_03

@@ -59,7 +59,7 @@ on:
 | Pull request changes | `python.yml` | `warehouse.yml` |
 |---|---|---|
 | `warehouse/models/marts/city_revenue.sql` | does not start | starts |
-| `README.md` | does not start | does not start |
+| `warehouse/README.md` | does not start | does not start |
 | `stays/clean.py` | starts | does not start |
 
 ## `schedule`: run at a time

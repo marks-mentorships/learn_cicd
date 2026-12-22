@@ -115,7 +115,14 @@ jobs:
 
 `working-directory:` runs that step inside a folder. **dbt build** creates the tables of the warehouse and runs its tests.
 
-The first two steps are actions, so there is nothing to type on your computer. You can run the other five yourself in a copy of the repo. Here is one line of each output. Your times will differ.
+The first two steps are actions, so there is nothing to type on your computer. You can run the other five yourself in a copy of the repo:
+
+```bash
+uv run cicd-lab first_workflow
+cd playground/first_workflow
+```
+
+Then type the commands from the table. Run `dbt build` inside the `warehouse` folder (`cd warehouse` first). Here is one line of each output. Your times will differ.
 
 | Step | One line of the output |
 |---|---|

@@ -18,5 +18,5 @@ const state=[['starts empty'],['your repo'],['your repo','+ uv'],['your repo','+
 const tops=[270,470,690,960], hs=[130,150,190,250];
 state.forEach((a,i)=>{rect(1340,tops[i],500,hs[i]);lines(a,1590,tops[i]+80-(a.length>2?15:0),40,56,'middle');});
 ['before step 1','after step 1','after step 2','after step 3'].forEach((s,i)=>text(s,1325,tops[i]+70,34,'end',GREY));
-arrow([[1590,405],[1592,460]]); arrow([[1590,625],[1592,680]]); arrow([[1590,885],[1592,950]],{stroke:BLUE});
+arrow([[1590,405],[1592,460]]); arrow([[1590,625],[1592,680]]); arrow([[1590,885],[1592,950]]);
 signature();

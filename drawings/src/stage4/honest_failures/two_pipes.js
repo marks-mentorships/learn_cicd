@@ -10,7 +10,7 @@ const row=(y,title,result,note)=>{
   arrow([[1240,y+130],[1330,y+128],[1420,y+130]]);
   text(result,1700,y+120,46); text(note,1700,y+185,38,'middle',GREY);
 };
-highlight(1470,305,460,80);
+highlight(1460,300,480,120);
 row(220,'no shell: line, so bash -e','the step reports 0','green: nobody looks');
 line(60,560,1940,560,{strokeWidth:2});
 row(660,'shell: bash, so bash -eo pipefail','the step reports 1','red: the failure shows');
