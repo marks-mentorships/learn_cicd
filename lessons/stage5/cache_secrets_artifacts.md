@@ -50,6 +50,7 @@ setup-uv already caches uv's downloads on GitHub's own runners (its `enable-cach
 One job uploads, a later job downloads.
 
 ```yaml
+jobs:
   make:
     runs-on: ubuntu-latest
     steps:
