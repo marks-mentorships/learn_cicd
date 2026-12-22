@@ -1,0 +1,113 @@
+topic: stage2
+questions:
+  - id: stage2_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "When does the pre-commit hook run?"
+    options:
+      a: "After the commit is saved, just before you push it"
+      b: "After `git commit`, before the commit is made"
+      c: "Each time you save a file in your editor"
+      d: "When somebody opens a pull request on GitHub"
+    answer: b
+    explanation: |
+      Git runs the pre-commit hook after you type `git commit` and before it makes the commit. An exit code that is not 0 stops the commit.
+    related_item: hook_basics
+
+  - id: stage2_02
+    difficulty: easy
+    type: multiple_choice
+    prompt: "You clone a repo that has a `.pre-commit-config.yaml`. What makes the hooks run on your commits?"
+    options:
+      a: "Nothing. Git reads the config file and runs it"
+      b: "Staging the config file once with `git add`"
+      c: "Running `pre-commit install` once in this clone"
+      d: "Running `pre-commit autoupdate` before each commit"
+    answer: c
+    explanation: |
+      `pre-commit install` writes a script into `.git/hooks`. Git does not copy that folder on clone, so each clone needs the command once.
+    related_item: hook_blocks_commit
+
+  - id: stage2_03
+    difficulty: medium
+    type: multiple_choice
+    prompt: "You run `git commit`. Which files do the hooks check?"
+    options:
+      a: "The staged files that match the hook"
+      b: "Every file git tracks in the repo, changed or not"
+      c: "Every file in the folder, even untracked ones"
+      d: "Only the Python files changed in the last commit"
+    answer: a
+    explanation: |
+      On commit, a hook gets the staged files that pass its `types` and `files` filters. To check every tracked file, run `pre-commit run --all-files`.
+    related_item: first_hooks
+
+  - id: stage2_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "What does `files: ^warehouse/models/.*\\.sql$` do in a hook?"
+    options:
+      a: "It creates the `warehouse/models` folder if it is missing"
+      b: "It adds every SQL file in the repo to the next commit"
+      c: "It tells sqlfluff which SQL dialect the models use"
+      d: "It gives the hook only `.sql` files under that folder"
+    answer: d
+    explanation: |
+      `files` is a regular expression on the path from the top of the repo. Files that do not match are not passed to the hook.
+    related_item: sql_hook
+
+  - id: stage2_05
+    difficulty: easy
+    type: multiple_choice
+    prompt: "What is different about a hook under `repo: local`?"
+    options:
+      a: "You write its command yourself, in your config"
+      b: "It runs only on your computer and is never shared with the team"
+      c: "It is downloaded from the project's repo at a fixed tag"
+      d: "It cannot fail a commit, it only prints warnings"
+    answer: a
+    explanation: |
+      A local hook is defined in your own config with `entry`. In this course it uses the tools already installed. A hook from another repo is downloaded at the version in `rev`.
+    related_item: first_hooks
+
+  - id: stage2_06
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Why should `rev` be a tag and not `main`?"
+    options:
+      a: "pre-commit can only download a repo once from a branch"
+      b: "A tag makes every hook run much faster than a branch"
+      c: "A branch moves, so people could run different checks"
+      d: "Branch names cannot be written in a YAML file"
+    answer: c
+    explanation: |
+      A branch gets new commits all the time. A tag names one version, so everybody runs the same hooks.
+    related_item: pinned_hooks
+
+  - id: stage2_07
+    difficulty: medium
+    type: multiple_choice
+    prompt: "What does `args: [--maxkb=500]` do on the `check-added-large-files` hook?"
+    options:
+      a: "It splits large files into parts of 500 KB"
+      b: "It passes the option `--maxkb=500` to the hook"
+      c: "It limits the whole commit to 500 files at a time"
+      d: "It names the 500 files that the hook should skip"
+    answer: b
+    explanation: |
+      `args` lists extra options that pre-commit adds to the hook's command. Here an added file larger than 500 KB stops the commit.
+    related_item: pinned_hooks
+
+  - id: stage2_08
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Why must CI run the same checks as the hooks?"
+    options:
+      a: "Hooks stop working after the first push to GitHub"
+      b: "CI is the only place where ruff can be installed"
+      c: "Hooks check Python files but can never check SQL"
+      d: "Anyone can skip hooks, e.g. with `--no-verify`"
+    answer: d
+    explanation: |
+      `git commit --no-verify` skips the hooks, and a clone without `pre-commit install` has none. CI runs on a shared server for every change.
+    related_item: hook_blocks_commit

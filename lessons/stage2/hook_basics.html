@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>What a pre-commit hook does</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>What a pre-commit hook does</h1>
+<h2>A script that git runs</h2>
+<p>A <strong>git hook</strong> is a script that git runs at a certain moment. The <strong>pre-commit hook</strong> runs after you type <code>git commit</code> and before the commit is made. If the script ends with an exit code that is not 0, git stops and there is no commit.</p>
+<p>That makes it a good place for fast checks. An fixes a mistake while the code is still in front of her, before anyone else sees it.</p>
+<p><img alt="git commit on the left, a gate with ruff and sqlfluff in the middle, a new commit on the right, and an arrow from the gate back to the staging area." src="../../images/stage2/hook_basics/hook_gate.png" /></p>
+<h2>pre-commit: one YAML file, many hooks</h2>
+<p>Writing hook scripts by hand is tedious. The <strong>pre-commit</strong> tool writes the script for you. You list your checks in one file, <code>.pre-commit-config.yaml</code>, at the top of the repo, and commit that file so the whole team shares it.</p>
+<pre><code class="language-yaml">repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: ruff check --force-exclude
+        language: unsupported
+        types: [python]
+</code></pre>
+<ul>
+<li><code>repo: local</code>: the hook is defined here, not downloaded from another project.</li>
+<li><code>id</code>: the short name of the hook. You use it in <code>pre-commit run ruff-check</code>.</li>
+<li><code>name</code>: the text printed while it runs.</li>
+<li><code>entry</code>: the command to run. pre-commit adds the matching file names to the end of it.</li>
+<li><code>language: unsupported</code>: run the command as it is, with the tools you already have. Older configs write <code>system</code>, the old name for the same thing.</li>
+<li><code>types: [python]</code>: give the hook only Python files.</li>
+</ul>
+<p><code>--force-exclude</code> tells ruff to respect your exclude list even when it is given file names.</p>
+<h2>Install it, once per clone</h2>
+<p>The config file alone does nothing. In every new clone, run this once. Activate the course environment first, so that <code>pre-commit</code> and <code>ruff</code> are found.</p>
+<p>Try the examples in a practice copy. Build it from the course folder:</p>
+<pre><code class="language-bash">source .venv/bin/activate
+uv run cicd-lab hook_blocks_commit
+cd playground/hook_blocks_commit
+pre-commit install
+</code></pre>
+<pre><code>pre-commit installed at .git/hooks/pre-commit
+</code></pre>
+<p>That file is a short script which calls pre-commit. Git does not copy <code>.git/hooks</code> when somebody clones a repo, so each person installs it.</p>
+<h2>What happens on git commit</h2>
+<p>Make a file with an import that nothing uses, stage it and commit:</p>
+<pre><code class="language-bash">printf 'import sys\n\n\ndef wave(name):\n    return f&quot;tam biet {name}&quot;\n' &gt; stays/wave.py
+git add stays/wave.py
+git commit -m &quot;Add wave&quot;
+</code></pre>
+<pre><code>ruff check...............................................................Failed
+- hook id: ruff-check
+- exit code: 1
+
+F401 [*] `sys` imported but unused
+ --&gt; stays/wave.py:1:8
+  |
+1 | import sys
+  |        ^^^
+help: Remove unused import: `sys`
+  |
+  - import sys
+1 |
+  |
+
+Found 1 error.
+[*] 1 fixable with `--fix`.
+</code></pre>
+<p>Read it from the top:</p>
+<ul>
+<li><code>ruff check ... Failed</code>: the hook&rsquo;s name and result.</li>
+<li><code>hook id</code> and <code>exit code</code>: which hook failed, and how the command ended.</li>
+<li>The rest is ruff&rsquo;s own message: the rule, the file, the line.</li>
+</ul>
+<p><code>git log --oneline</code> shows that nothing was committed. Fix the file, <strong>stage the new version</strong>, and commit again:</p>
+<pre><code class="language-bash">ruff check --fix stays/wave.py
+git add stays/wave.py
+git commit -m &quot;Add wave&quot;
+</code></pre>
+<pre><code>Found 1 error (1 fixed, 0 remaining).
+ruff check...............................................................Passed
+[main 0700251] Add wave
+ 1 file changed, 4 insertions(+)
+ create mode 100644 stays/wave.py
+</code></pre>
+<p>Your commit hash will differ.</p>
+<h2>A hook that changes a file also fails</h2>
+<p>Ruff has two ways to treat formatting:</p>
+<ul>
+<li><code>ruff format --check</code> only reports files that are not formatted.</li>
+<li><code>ruff format</code> rewrites them.</li>
+</ul>
+<p>Say a hook uses <code>entry: ruff format --force-exclude</code>, without <code>--check</code>, and you commit a messy file:</p>
+<pre><code>ruff format..............................................................Failed
+- hook id: ruff-format
+- files were modified by this hook
+
+1 file reformatted
+</code></pre>
+<p>The commit stops, even though the file is now fine. The fixed version is in your folder, not yet staged. Look at it with <code>git diff</code>, then <code>git add</code> it and commit again.</p>
+<h2>Which files a hook gets</h2>
+<p>On <code>git commit</code>, a hook gets only the <strong>staged</strong> files, the ones in this commit. To check every file git tracks, run:</p>
+<pre><code class="language-bash">pre-commit run --all-files
+</code></pre>
+<p>Two keys narrow the list further. A file must match both.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Matches by</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>types</code></td>
+<td>the kind of file</td>
+<td><code>types: [python]</code></td>
+</tr>
+<tr>
+<td><code>files</code></td>
+<td>a regular expression on the path from the top of the repo</td>
+<td><code>files: ^stays/.*\.py$</code></td>
+</tr>
+</tbody>
+</table>
+<p>In <code>^stays/.*\.py$</code>, <code>^</code> means &ldquo;the path starts here&rdquo;, <code>.*</code> means &ldquo;anything&rdquo;, <code>\.</code> is a real dot, and <code>$</code> means &ldquo;the path ends here&rdquo;. So <code>stays/clean.py</code> matches and <code>tests/test_nights.py</code> does not.</p>
+<p>When no staged file matches, the hook does not run. It prints <code>(no files to check)Skipped</code>, and that counts as success.</p>
+<h2>Test your exercise file</h2>
+<p><code>cicd-lab &lt;id&gt;</code> copies your exercise file into the practice repo and commits it. After you edit the file, go back to the course folder and run <code>cicd-lab</code> again. It rebuilds <code>playground/&lt;id&gt;/</code> from scratch.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Forgetting <code>pre-commit install</code>.</strong> Commits go through and no hook runs.</li>
+<li><strong>The environment is not active.</strong> The hook fails with <code>Executable `ruff` not found</code>. Run <code>source .venv/bin/activate</code> in the course folder.</li>
+<li><strong>Editing the config and not staging it.</strong> The commit stops with <code>Your pre-commit configuration is unstaged.</code> Run <code>git add .pre-commit-config.yaml</code>.</li>
+<li><strong>Fixing a file and not staging it again.</strong> The commit still holds the old version, so the hook fails again.</li>
+<li><strong>A new file that you never added.</strong> <code>--all-files</code> means all files that git knows. Run <code>git add</code> first.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>

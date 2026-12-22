@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Hooks from other repos, and their limits</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Hooks from other repos, and their limits</h1>
+<h2>repo, rev, hooks</h2>
+<p>Many projects publish ready-made hooks. You point at their repo instead of writing <code>entry</code> yourself.</p>
+<pre><code class="language-yaml">repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-yaml
+      - id: detect-private-key
+      - id: check-added-large-files
+        args: [--maxkb=500]
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.8
+    hooks:
+      - id: ruff-check
+      - id: ruff-format
+  - repo: https://github.com/sqlfluff/sqlfluff
+    rev: 4.6.1
+    hooks:
+      - id: sqlfluff-lint
+        files: ^warehouse/models/
+</code></pre>
+<ul>
+<li><code>repo</code>: where the hook comes from.</li>
+<li><code>rev</code>: which version of that repo.</li>
+<li><code>hooks</code>: which hooks you want from it, by <code>id</code>. The project decides the ids.</li>
+<li><code>args</code>: extra options that pre-commit adds to the hook&rsquo;s command.</li>
+<li><code>files</code>: the same path filter as in a local hook. The <code>sqlfluff-lint</code> hook already asks for SQL files only, so the folder is enough here.</li>
+</ul>
+<p><code>repo: local</code> uses the tools installed on your computer. A published repo brings its own copy of the tool, at the version in <code>rev</code>.</p>
+<h2>Pin rev to a tag</h2>
+<p>A <strong>tag</strong> is a fixed name for one version. A branch such as <code>main</code> moves every day, so two people with the same config could run different checks. To <strong>pin</strong> is to write the exact version.</p>
+<p>Each project names its tags its own way. ruff-pre-commit writes <code>v0.17.8</code>. sqlfluff writes <code>4.6.1</code>, with no <code>v</code>. Check the project&rsquo;s tag list.</p>
+<p><img alt="A pre-commit config with three repo blocks, each rev pointing to a tag in that project's tag list: v6.0.0, v0.17.8 and 4.6.1." src="../../images/stage2/hook_repos/rev_to_tag.png" /></p>
+<p>With <code>rev: v4.6.1</code> for sqlfluff, the run ends with:</p>
+<pre><code>error: pathspec 'v4.6.1' did not match any file(s) known to git
+</code></pre>
+<h2>The first run downloads</h2>
+<p>pre-commit downloads each hook repo and builds a separate environment for it. This needs the internet and takes longer than later runs:</p>
+<pre><code>[INFO] Initializing environment for https://github.com/pre-commit/pre-commit-hooks.
+[INFO] Initializing environment for https://github.com/astral-sh/ruff-pre-commit.
+[INFO] Initializing environment for https://github.com/sqlfluff/sqlfluff.
+[INFO] Installing environment for https://github.com/pre-commit/pre-commit-hooks.
+[INFO] Once installed this environment will be reused.
+[INFO] This may take a few minutes...
+</code></pre>
+<p>The same three <code>Installing</code> lines follow for each of the other two repos. With the config above installed, the commit that adds it then shows:</p>
+<pre><code>check yaml...............................................................Passed
+detect private key.......................................................Passed
+check for added large files..............................................Passed
+ruff check...........................................(no files to check)Skipped
+ruff format..........................................(no files to check)Skipped
+sqlfluff-lint........................................(no files to check)Skipped
+[main f318ba0] Use published hooks
+</code></pre>
+<h2>Useful small hooks</h2>
+<ul>
+<li><code>check-yaml</code>: the YAML files can be read.</li>
+<li><code>detect-private-key</code>: no private key gets committed.</li>
+<li><code>check-added-large-files</code>: no large file gets committed. Its limit is 500 KB unless you set <code>--maxkb</code>.</li>
+</ul>
+<p>Git keeps every committed file in its history, so a big CSV is much easier to stop than to remove. Stage a 700 KB CSV and commit:</p>
+<pre><code class="language-bash">git add seeds_big.csv
+git commit -m &quot;Add export&quot;
+</code></pre>
+<pre><code>check yaml...........................................(no files to check)Skipped
+detect private key.......................................................Passed
+check for added large files..............................................Failed
+- hook id: check-added-large-files
+- exit code: 1
+
+seeds_big.csv (701 KB) exceeds 500 KB.
+</code></pre>
+<p>The <code>ruff</code> and <code>sqlfluff</code> lines follow, all skipped. There is no commit.</p>
+<p>This hook looks only at files that are being <strong>added</strong>. A large file that is already committed passes, even with <code>pre-commit run --all-files</code>. To check those too, add <code>--enforce-all</code> to its <code>args</code>.</p>
+<h2>Update the versions</h2>
+<pre><code class="language-bash">pre-commit autoupdate
+</code></pre>
+<p>It moves every <code>rev</code> to the latest tag and rewrites your config:</p>
+<pre><code>[https://github.com/pre-commit/pre-commit-hooks] updating v5.0.0 -&gt; v6.0.0
+[https://github.com/astral-sh/ruff-pre-commit] updating v0.14.0 -&gt; v0.17.8
+[https://github.com/sqlfluff/sqlfluff] updating 4.0.0 -&gt; 4.6.1
+</code></pre>
+<p>This output is from a config with older versions. Run it on a day you have time to read the new messages, then commit the change. Do not run it on your exercise: the check expects the versions in the task.</p>
+<h2>Hooks do not replace CI</h2>
+<p>Anybody can skip the hooks:</p>
+<pre><code class="language-bash">git commit --no-verify -m &quot;Add export&quot;
+</code></pre>
+<p>The 700 KB file goes straight in. A clone where nobody ran <code>pre-commit install</code> runs no hooks at all. Hooks are fast help for the person who writes the code. The same checks must also run in <strong>CI</strong>, on the shared server, where nobody can skip them from their laptop. You build that from Stage 4 on.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong><code>rev: main</code>.</strong> A branch moves. Use a tag.</li>
+<li><strong>Adding or dropping the <code>v</code>.</strong> Copy the tag as the project writes it.</li>
+<li><strong>The old id <code>ruff</code>.</strong> ruff-pre-commit lists it as a legacy alias. Write <code>ruff-check</code>.</li>
+<li><strong>No internet on the first run.</strong> pre-commit cannot download the hook repos.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>
