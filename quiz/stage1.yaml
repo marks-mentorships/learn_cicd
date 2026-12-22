@@ -1,0 +1,113 @@
+topic: stage1
+questions:
+  - id: stage1_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "What is the difference between a linter and a formatter?"
+    options:
+      a: "A linter reports likely mistakes; a formatter rewrites layout"
+      b: "A linter runs your code; a formatter only reads through it"
+      c: "A linter rewrites the layout; a formatter runs your test files"
+      d: "A linter is for SQL files only; a formatter is for Python only"
+    answer: a
+    explanation: |
+      A linter reads code without running it and reports likely mistakes. A formatter changes spaces and line breaks, not what the code does. Ruff and SQLFluff can do both.
+    related_item: lint_python
+
+  - id: stage1_02
+    difficulty: easy
+    type: multiple_choice
+    prompt: "Why does CI run `ruff format --check` and not `ruff format`?"
+    options:
+      a: "`--check` also runs all of the linter rules for you"
+      b: "`--check` fails the run and leaves the files unchanged"
+      c: "`ruff format` cannot read files on a GitHub runner"
+      d: "`--check` commits the formatted files back to your repo"
+    answer: b
+    explanation: |
+      CI has to answer green or red. `--check` exits 1 when a file needs formatting and writes nothing. Changes made on a runner would not reach your repo anyway.
+    related_item: ruff_fix
+
+  - id: stage1_03
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Ruff reports `B006` for `def add(tag, tags=[])`. What is the problem?"
+    options:
+      a: "The name `tags` hides a built-in Python function"
+      b: "A list cannot be used as a default value in Python"
+      c: "Every call without `tags` shares one and the same list"
+      d: "The default is created again on each call, which is slow"
+    answer: c
+    explanation: |
+      Python creates the default once, when it reads the `def` line. Items appended in one call are still there in the next. Use `None` and create the list inside the function.
+    related_item: ruff_fix
+
+  - id: stage1_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "What does `ruff check --fix` do with a fix that ruff marks as unsafe?"
+    options:
+      a: "It applies it and adds a `noqa` comment to the line"
+      b: "It stops at once and changes none of the files"
+      c: "It applies it, then runs your tests to confirm it"
+      d: "It skips it unless you add `--unsafe-fixes`"
+    answer: d
+    explanation: |
+      An unsafe fix may change what the code does, so `--fix` applies only safe fixes. Read an unsafe fix before you accept it with `--unsafe-fixes`.
+    related_item: ruff_fix
+
+  - id: stage1_05
+    difficulty: easy
+    type: multiple_choice
+    prompt: "Which rule family reports imports that are in the wrong order?"
+    options:
+      a: "`I` (isort)"
+      b: "`F` (Pyflakes)"
+      c: "`B` (flake8-bugbear)"
+      d: "`UP` (pyupgrade)"
+    answer: a
+    explanation: |
+      `I` checks import order. `F` finds unused or unknown names, `B` likely bugs, `UP` old syntax, and `E` style errors.
+    related_item: ruff_config
+
+  - id: stage1_06
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Why put the lint rules in files such as `pyproject.toml` and `.sqlfluff` in the repo?"
+    options:
+      a: "The tools refuse to run without both of these files"
+      b: "You, your team and CI then use the same rules"
+      c: "Each person can then keep different rules in their own editor"
+      d: "GitHub reads these files and fixes your code on push"
+    answer: b
+    explanation: |
+      A file in the repo travels with the code, so every computer checks the same things. A setting in one editor helps only that person.
+    related_item: ruff_config
+
+  - id: stage1_07
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A model says `from {{ ref('fct_bookings') }}`. What do the jinja templater and the dbt builtins do for SQLFluff?"
+    options:
+      a: "They run `dbt build` first, then lint the finished table"
+      b: "They skip every line that holds `{{` and `}}`"
+      c: "They turn `ref` into a table name without running dbt"
+      d: "They rewrite your model file and remove the Jinja"
+    answer: c
+    explanation: |
+      The templater fills in the Jinja first, and SQLFluff lints the SQL that comes out. The dbt builtins stand in for `ref` and `source`. The file keeps its Jinja.
+    related_item: sqlfluff_config
+
+  - id: stage1_08
+    difficulty: medium
+    type: multiple_choice
+    prompt: "`sqlfluff fix` ran and `sqlfluff lint` still reports `RF02` on `status`. What should you do?"
+    options:
+      a: "Run `sqlfluff fix` a second time on the same file"
+      b: "Change the dialect in `.sqlfluff` to `ansi`"
+      c: "Add `-- noqa` at the end of that line"
+      d: "Write the table alias in front of the column"
+    answer: d
+    explanation: |
+      `lint` only reports and `fix` rewrites what it can. `RF02` means a column does not say which of several tables it comes from. Only you know which one you mean.
+    related_item: sqlfluff_fix

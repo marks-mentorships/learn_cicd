@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>SQLFluff: lint SQL that has Jinja in it</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>SQLFluff: lint SQL that has Jinja in it</h1>
+<h2>What a SQL linter sees</h2>
+<p><strong>SQLFluff</strong> is a linter and formatter for SQL. It reports problems with:</p>
+<ul>
+<li><strong>layout</strong>: line breaks, indents, spaces</li>
+<li><strong>capitals</strong>: <code>SELECT</code> or <code>select</code></li>
+<li><strong>aliases</strong>: missing <code>as</code>, or an alias nobody uses</li>
+<li><strong>references</strong>: a column that does not say which table it comes from</li>
+</ul>
+<p>It does not run your query. It cannot tell you that a number is wrong.</p>
+<h2>The dialect</h2>
+<p>SQL differs between databases. A <strong>dialect</strong> is the SQL of one database. SQLFluff needs it to read your file, and stops without one:</p>
+<pre><code>User Error: No dialect was specified. You must configure a dialect or specify one on the command line using --dialect after the command.
+</code></pre>
+<p>DuckDB lets a query start with <code>from</code>. Snowflake does not. To see it, start in the course folder:</p>
+<pre><code class="language-bash">source .venv/bin/activate
+uv run cicd-lab sqlfluff_fix
+cd playground/sqlfluff_fix
+echo &quot;from city_revenue select city, revenue&quot; &gt; query.sql
+sqlfluff lint --dialect snowflake query.sql
+</code></pre>
+<pre><code>== [query.sql] FAIL
+L:   1 | P:   1 |  PRS | Line 1, Position 1: Found unparsable section: 'from
+                       | city_revenue select city, revenue'. Expected: &lt;Sequence:
+                       | [&lt;AnyNumberOf: [&lt;Ref: 'DelimiterGrammar'&gt;...,
+                       | &lt;Delimited: [&lt;Ref: 'Sta...
+WARNING: Parsing errors found and dialect is set to 'snowflake'. Have you configured your dialect correctly?
+All Finished!
+</code></pre>
+<p><code>PRS</code> means &ldquo;could not parse&rdquo;. With <code>--dialect duckdb</code> there is no <code>PRS</code>, only a layout message. The practice repo uses DuckDB.</p>
+<h2>dbt models are templates</h2>
+<p><strong>dbt</strong> is a tool that builds tables from <code>select</code> files called <strong>models</strong>. A model does not name its source table directly. It writes <code>{{ ref('city_revenue') }}</code>. The <code>{{ }}</code> part is <strong>Jinja</strong>, a template language. dbt replaces it with a real table name before the database sees the SQL.</p>
+<p>SQLFluff must do the same first. That step is the <strong>templater</strong>. The <code>jinja</code> templater has <strong>dbt builtins</strong>: stand-ins for <code>ref</code> and <code>source</code>, so it can fill in names without running dbt. Both are on by default in SQLFluff 4.6.1. The team still writes them in the config file, so nobody has to remember the defaults.</p>
+<p><code>sqlfluff render</code> shows what the linter reads. Create <code>warehouse/models/marts/extra.sql</code> with this one line:</p>
+<pre><code class="language-sql">SELECT city, revenue from {{ ref('city_revenue') }}
+</code></pre>
+<pre><code class="language-bash">sqlfluff render warehouse/models/marts/extra.sql
+</code></pre>
+<pre><code>SELECT city, revenue from city_revenue
+</code></pre>
+<p><img alt="The model with ref('city_revenue') is turned by the templater into SQL with a plain table name, and SQLFluff reports rule messages about that middle text." src="../../images/stage1/lint_sql/templating.png" /></p>
+<p>With the builtins switched off, you get <code>Undefined jinja template variable: 'ref'</code>.</p>
+<h2>Read one message</h2>
+<pre><code class="language-bash">sqlfluff lint warehouse/models/marts/extra.sql
+</code></pre>
+<pre><code>== [warehouse/models/marts/extra.sql] FAIL
+L:   1 | P:   1 | CP01 | Keywords must be lower case. [capitalisation.keywords]
+L:   1 | P:   1 | LT09 | Select targets should be on a new line unless there is
+                       | only one select target. [layout.select_targets]
+All Finished!
+</code></pre>
+<ul>
+<li><code>L</code> is the line and <code>P</code> is the position in that line.</li>
+<li><code>CP01</code> is the rule code.</li>
+<li><code>[capitalisation.keywords]</code> is the rule name. It is also how you configure the rule.</li>
+</ul>
+<h2><code>lint</code> and <code>fix</code></h2>
+<p><code>sqlfluff lint</code> only reports. <code>sqlfluff fix</code> rewrites the file.</p>
+<pre><code class="language-bash">sqlfluff fix warehouse/models/marts/extra.sql
+cat warehouse/models/marts/extra.sql
+</code></pre>
+<pre><code class="language-sql">select
+    city,
+    revenue
+from {{ ref('city_revenue') }}
+</code></pre>
+<p><code>fix</code> keeps the Jinja. It does not choose names for you. Put this in the same file:</p>
+<pre><code class="language-sql">select city, sum(revenue)
+from {{ ref('city_revenue') }}
+group by city
+</code></pre>
+<p>Run <code>sqlfluff fix</code> on it. It moves the lines, then says:</p>
+<pre><code>  [1 unfixable linting violations found]
+</code></pre>
+<p>Run <code>sqlfluff lint</code> to see it: <code>AL03</code>, a column expression without an alias. You must pick the name, for example <code>sum(revenue) as total_revenue</code>.</p>
+<p><code>RF02</code> is another one you fix by hand. In a query with two tables, every column must say which table it comes from, as in <code>bookings.city</code>. SQLFluff cannot know which table you mean.</p>
+<h2>The <code>.sqlfluff</code> file</h2>
+<p>SQLFluff reads <code>.sqlfluff</code> in your project. The file is in the repo, so you, your teammates and CI get the same result. This example is for another project. Your exercise needs other values.</p>
+<pre><code class="language-ini">[sqlfluff]
+dialect = snowflake
+templater = jinja
+max_line_length = 120
+
+[sqlfluff:templater:jinja]
+apply_dbt_builtins = True
+
+[sqlfluff:rules:capitalisation.keywords]
+capitalisation_policy = upper
+</code></pre>
+<ul>
+<li><code>[sqlfluff]</code> holds the main settings: dialect, templater, longest line.</li>
+<li><code>[sqlfluff:templater:jinja]</code> holds the settings of the jinja templater.</li>
+<li><code>[sqlfluff:rules:capitalisation.keywords]</code> configures one rule by its name.</li>
+</ul>
+<p>The default <code>capitalisation_policy</code> is <code>consistent</code>: SQLFluff picks the style it sees first. Set <code>lower</code> or <code>upper</code> to decide it yourself.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Running <code>fix</code> without reading the diff.</strong> Look at what changed with <code>git diff</code> before you commit.</li>
+<li><strong>Thinking a green lint means correct numbers.</strong> Linting does not run the query. <code>dbt build</code> and tests do that.</li>
+<li><strong>Editing inside <code>playground/</code>.</strong> The next <code>cicd-lab</code> run deletes that folder. Put your answers in <code>exercises/</code>.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>

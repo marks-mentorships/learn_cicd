@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Ruff: check and format</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Ruff: check and format</h1>
+<h2>Linter and formatter</h2>
+<p>A <strong>linter</strong> reads your code without running it and reports likely mistakes. A <strong>formatter</strong> rewrites the layout: spaces, line breaks, quotes. It does not change what the code does.</p>
+<p><strong>Ruff</strong> is both. You run it with two commands:</p>
+<ul>
+<li><code>ruff check</code> is the linter.</li>
+<li><code>ruff format</code> is the formatter.</li>
+</ul>
+<h2>Set up the example</h2>
+<p>From the course folder:</p>
+<pre><code class="language-bash">source .venv/bin/activate
+uv run cicd-lab ruff_fix
+cd playground/ruff_fix
+</code></pre>
+<ul>
+<li><code>source .venv/bin/activate</code> makes <code>ruff</code> a command in this terminal.</li>
+<li><code>cicd-lab</code> builds a copy of the practice repo in <code>playground/ruff_fix/</code>.</li>
+</ul>
+<p>Create the file <code>stays/extra.py</code> with these six lines:</p>
+<pre><code class="language-python">import os
+
+
+def add_tag(tag, tags=[]):
+    tags.append(tag)
+    return tags
+</code></pre>
+<h2>Read one ruff message</h2>
+<pre><code class="language-bash">ruff check stays/extra.py
+</code></pre>
+<p>Ruff reports two problems. By default each one comes with a picture of the code and a suggested change. This is the first:</p>
+<pre><code>F401 [*] `os` imported but unused
+ --&gt; stays/extra.py:1:8
+  |
+1 | import os
+  |        ^^
+help: Remove unused import: `os`
+</code></pre>
+<p>The output ends with:</p>
+<pre><code>Found 2 errors.
+[*] 1 fixable with `--fix` (1 unsafe fix available with `--fix --unsafe-fixes`).
+</code></pre>
+<p>Add <code>--output-format concise</code> to get one line per problem:</p>
+<pre><code class="language-bash">ruff check --output-format concise stays/extra.py
+</code></pre>
+<pre><code>stays/extra.py:1:8: F401 [*] `os` imported but unused
+stays/extra.py:4:23: B006 Do not use mutable data structures for parameter defaults
+</code></pre>
+<p><img alt="One ruff message, stays/extra.py:1:8: F401 [*] os imported but unused, with a label on each part: file, line, column, rule code, fixable mark and reason." src="../../images/stage1/lint_python/ruff_message.png" /></p>
+<p>The <strong>rule code</strong> names the rule. <code>ruff rule F401</code> explains it. The letters name the <strong>rule family</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>Family</th>
+<th>Looks for</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>E</code></td>
+<td>style errors (pycodestyle)</td>
+<td><code>E711</code> comparison to <code>None</code> with <code>==</code> or <code>!=</code></td>
+</tr>
+<tr>
+<td><code>F</code></td>
+<td>wrong or unused names (Pyflakes)</td>
+<td><code>F401</code> unused import</td>
+</tr>
+<tr>
+<td><code>I</code></td>
+<td>import order (isort)</td>
+<td><code>I001</code> imports not sorted</td>
+</tr>
+<tr>
+<td><code>B</code></td>
+<td>likely bugs (flake8-bugbear)</td>
+<td><code>B006</code> mutable default argument</td>
+</tr>
+<tr>
+<td><code>UP</code></td>
+<td>old Python syntax (pyupgrade)</td>
+<td><code>UP045</code> <code>Optional[X]</code> instead of <code>X \| None</code></td>
+</tr>
+</tbody>
+</table>
+<h2><code>ruff check --fix</code></h2>
+<pre><code class="language-bash">ruff check --fix stays/extra.py
+</code></pre>
+<p>The output ends with:</p>
+<pre><code>Found 2 errors (1 fixed, 1 remaining).
+1 unsafe fix available with `--fix --unsafe-fixes`.
+</code></pre>
+<p>Ruff removed <code>import os</code>. It did not fix <code>B006</code>.</p>
+<ul>
+<li>A <strong>safe fix</strong> keeps what the code does. <code>--fix</code> applies these.</li>
+<li>An <strong>unsafe fix</strong> may change what the code does. Ruff applies it only with <code>--unsafe-fixes</code>. Read it first.</li>
+</ul>
+<h2>Why <code>B006</code> is a real bug</h2>
+<p>Python creates a default value once, when it reads the <code>def</code> line. Every call shares that one list:</p>
+<pre><code class="language-bash">python -c 'from stays.extra import add_tag; print(add_tag(&quot;new&quot;)); print(add_tag(&quot;sale&quot;))'
+</code></pre>
+<pre><code>['new']
+['new', 'sale']
+</code></pre>
+<p>The second call should return <code>['sale']</code>. The usual fix is to use <code>None</code> as the default and create the list inside the function:</p>
+<pre><code class="language-python">def add_tag(tag, tags=None):
+    if tags is None:
+        tags = []
+    tags.append(tag)
+    return tags
+</code></pre>
+<p>Test for <code>None</code> with <code>is None</code> or <code>is not None</code>, not with <code>==</code>.</p>
+<p>A related trap is <code>except:</code> with no exception name (<code>E722</code>). It catches every error, also ones you did not expect. Name the error, or test for the problem with <code>if</code>.</p>
+<h2><code>ruff format</code>: write or only report</h2>
+<p>Create <code>stays/messy.py</code>:</p>
+<pre><code class="language-python">def total(prices):
+    return sum( prices )/len(prices)
+</code></pre>
+<pre><code class="language-bash">ruff format --check stays/messy.py
+</code></pre>
+<pre><code>unformatted: File would be reformatted
+ --&gt; stays/messy.py:2:16
+  |
+1 | def total(prices):
+  -     return sum( prices )/len(prices)
+2 +     return sum(prices) / len(prices)
+  |
+
+1 file would be reformatted
+</code></pre>
+<p><code>--check</code> changes nothing. It ends with exit code 1 when a file needs formatting. Without <code>--check</code>, ruff writes the file:</p>
+<pre><code class="language-bash">ruff format stays/messy.py
+</code></pre>
+<pre><code>1 file reformatted
+</code></pre>
+<p>CI uses <code>--check</code>. Its job is to answer green or red. A file that CI rewrites on its own machine never reaches your repo.</p>
+<h2>The rules live in <code>pyproject.toml</code></h2>
+<p>A rule file in the repo gives you, your teammates and CI the same result. A setting in one person&rsquo;s editor does not.</p>
+<p>Ruff reads the <code>[tool.ruff]</code> tables. This example is for another project. The next exercises need other values.</p>
+<pre><code class="language-toml">[tool.ruff]
+line-length = 100
+target-version = &quot;py311&quot;
+
+[tool.ruff.lint]
+select = [&quot;E&quot;, &quot;F&quot;]
+
+[tool.ruff.lint.per-file-ignores]
+&quot;scripts/*&quot; = [&quot;E501&quot;]
+</code></pre>
+<ul>
+<li><code>line-length</code> is the longest line allowed. <code>E501</code> reports longer ones.</li>
+<li><code>target-version</code> is the oldest Python the code must run on. <code>UP</code> uses it to choose what to suggest.</li>
+<li><code>select</code> turns on rule families. Only these run. Without <code>select</code>, ruff 0.17.8 uses its own default set, which is much larger.</li>
+<li><code>per-file-ignores</code> turns rules off for files that match a pattern.</li>
+</ul>
+<h2>Silence one line, as a last resort</h2>
+<pre><code class="language-python">import os  # noqa: F401
+</code></pre>
+<p><code># noqa: F401</code> hides that one rule on that one line. Ruff then reports <code>All checks passed!</code>, but the code is the same. Fix the cause first. Use <code>noqa</code> only when you know ruff is wrong, and always write the code.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Editing inside <code>playground/</code>.</strong> The next <code>cicd-lab</code> run deletes that folder. Put your answers in <code>exercises/</code>.</li>
+<li><strong>Expecting <code>--fix</code> to fix everything.</strong> Read what is left and fix it yourself.</li>
+<li><strong>Running only <code>ruff check</code>.</strong> It does not check the layout. Run <code>ruff format --check</code> too.</li>
+<li><strong>Running <code>cicd-lab</code> inside <code>playground/</code>.</strong> Run it from the course folder: <code>cd ../..</code>.</li>
+</ul>
+<p>Press <code>n</code> and do the exercise.</p>
+</body>
+</html>
