@@ -88,7 +88,7 @@ Keep two terminal tabs open. The course runs in the first. You work in the secon
 1. Press `l` to read the lesson in your browser.
 2. Open the exercise file in your editor. The task is at the top of the file.
 3. Press `v` to check your work. Press `h` for a hint.
-4. When it passes, press `n`. Only then does `cicd-learn list` show it as done.
+4. When it passes, `cicd-learn list` shows it as done. Press `n` to go on.
 
 Each exercise is one file. To see it at work inside the practice repo, build that repo and look around:
 

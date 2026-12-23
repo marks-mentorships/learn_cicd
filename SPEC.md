@@ -4768,7 +4768,7 @@ description = "Learn CI/CD for data projects: an interactive terminal course."
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "learn-engine @ git+https://github.com/marks-mentorships/learn_engine@v0.1.1",
+    "learn-engine @ git+https://github.com/marks-mentorships/learn_engine@v0.1.2",
     "actionlint-py==1.7.12.25",
     "dbt-core==1.12.8",
     "dbt-duckdb==1.12.0",
