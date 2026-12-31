@@ -16,3 +16,4 @@ playground/
 
 # May be a symlink, so no slash at the end
 drawings/node_modules
+tutor-state.md
