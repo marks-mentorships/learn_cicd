@@ -1,3 +1,7 @@
+@AGENTS.md
+
+Everything below is the authoring guide: it applies only when a maintainer asks you to change the course itself, not when you help a learner.
+
 # learn_cicd: authoring guide
 
 An interactive, rustlings-style CLI course (`cicd-learn`) on CI/CD for data projects. It runs on **Mac** (zsh) and on **Windows through WSL** (Ubuntu, bash). Learners know the terminal, [git and GitHub](https://github.com/marks-mentorships/learn_git_github), SQL, Python and Docker at beginner level. Do not teach those again. Explain dbt where the course uses it.
